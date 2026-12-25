@@ -18,7 +18,8 @@ use bevy::{
 
 use crate::config::{RIVER_HALF_WIDTH, RIVER_WATER_Y};
 use crate::island::{
-    CITY_ELEV, CITY_SCALE, CITY_X, CITY_Z, plateau_mask, smoothstep, terrain_material::{self, TerrainMaterial},
+    CITY_ELEV, CITY_SCALE, CITY_X, CITY_Z, plateau_mask, smoothstep,
+    terrain_material::{self, TerrainMaterial},
 };
 use crate::plan::river_center_z;
 
@@ -74,8 +75,10 @@ pub fn read_grid(path: &Path, magic: &[u8; 4]) -> Result<Vec<f32>, String> {
         return Err(format!("{}: truncated", path.display()));
     }
     Ok(data
-        .chunks_exact(4)
-        .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| f32::from_le_bytes(*c))
         .collect())
 }
 
@@ -94,8 +97,9 @@ impl Heightmap {
 
     pub fn load() -> Self {
         let dir = assets_dir().join("terrain");
-        let mut height = read_grid(&dir.join("height.bin"), b"DLHM")
-            .unwrap_or_else(|e| panic!("Cannot load island terrain ({e}). Expected assets/terrain/height.bin"));
+        let mut height = read_grid(&dir.join("height.bin"), b"DLHM").unwrap_or_else(|e| {
+            panic!("Cannot load island terrain ({e}). Expected assets/terrain/height.bin")
+        });
         let donor_water = read_grid(&dir.join("water.bin"), b"DLWD").unwrap_or_else(|e| {
             warn!("No donor water grid ({e}), deriving initial water from the sea");
             vec![0.0; Self::SIDE * Self::SIDE]
@@ -306,11 +310,14 @@ fn build_chunk_mesh(hm: &Heightmap, cx: usize, cz: usize) -> Mesh {
         }
     }
 
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
-        .with_inserted_indices(Indices::U32(indices))
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+    .with_inserted_indices(Indices::U32(indices))
 }
 
 /// Texture blend weights at a vertex (see `assets/shaders/terrain.wesl`).
@@ -323,7 +330,8 @@ fn blend_weights(hm: &Heightmap, i: usize, j: usize) -> [f32; 4] {
     for dj in -3i32..=3 {
         for di in -3i32..=3 {
             let (a, b) = (i as i32 + di, j as i32 + dj);
-            if a >= 0 && b >= 0 && (a as usize) < Heightmap::SIDE && (b as usize) < Heightmap::SIDE {
+            if a >= 0 && b >= 0 && (a as usize) < Heightmap::SIDE && (b as usize) < Heightmap::SIDE
+            {
                 let dist = Vec2::new(di as f32, dj as f32).length();
                 let w = smoothstep(0.05, 0.3, wet(a as usize, b as usize))
                     * (1.0 - smoothstep(1.0, 3.2, dist));

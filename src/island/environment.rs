@@ -7,11 +7,11 @@ use bevy::{
 };
 use noise::{NoiseFn, Perlin};
 
-use crate::island::terrain::{HALF, Heightmap, hash2};
 use crate::island::smoothstep;
+use crate::island::terrain::{HALF, Heightmap, hash2};
 use crate::island::terrain_material::{card_texture, texture};
-use crate::island::{CITY_ELEV, is_built_up};
 use crate::island::water::WaterSim;
+use crate::island::{CITY_ELEV, is_built_up};
 
 pub struct IslandEnvPlugin;
 
@@ -76,7 +76,13 @@ impl VegetationMaterials {
                 .map(|entry| {
                     s.spawn(move || {
                         let (set, part) = entry.split_once(':').unwrap();
-                        let map = |m: &str| if part.is_empty() { m.to_string() } else { format!("{part}_{m}") };
+                        let map = |m: &str| {
+                            if part.is_empty() {
+                                m.to_string()
+                            } else {
+                                format!("{part}_{m}")
+                            }
+                        };
                         [
                             texture(set, &map("diff"), 1024, true),
                             texture(set, &map("nor_gl"), 512, false),
@@ -85,13 +91,24 @@ impl VegetationMaterials {
                     })
                 })
                 .collect();
-            let cards: Vec<_> = card_names.iter().map(|c| s.spawn(move || card_texture(c, LEAF_CUTOFF))).collect();
+            let cards: Vec<_> = card_names
+                .iter()
+                .map(|c| s.spawn(move || card_texture(c, LEAF_CUTOFF)))
+                .collect();
             (
-                pbr.into_iter().map(|h| h.join().unwrap()).collect::<Vec<_>>(),
-                cards.into_iter().map(|h| h.join().unwrap()).collect::<Vec<_>>(),
+                pbr.into_iter()
+                    .map(|h| h.join().unwrap())
+                    .collect::<Vec<_>>(),
+                cards
+                    .into_iter()
+                    .map(|h| h.join().unwrap())
+                    .collect::<Vec<_>>(),
             )
         });
-        let pbr: Vec<[Handle<Image>; 3]> = pbr.into_iter().map(|maps| maps.map(|i| images.add(i))).collect();
+        let pbr: Vec<[Handle<Image>; 3]> = pbr
+            .into_iter()
+            .map(|maps| maps.map(|i| images.add(i)))
+            .collect();
         let cards: Vec<Handle<Image>> = card_images.into_iter().map(|i| images.add(i)).collect();
 
         let mut surface = |maps: &[Handle<Image>; 3], tint: Color| {
@@ -149,6 +166,7 @@ impl VegetationMaterials {
 }
 
 /// Scatters the vegetation once the glTF file has loaded.
+#[allow(clippy::too_many_arguments)]
 fn spawn_vegetation(
     mut commands: Commands,
     mut assets: ResMut<VegetationAssets>,
@@ -170,9 +188,23 @@ fn spawn_vegetation(
         Some(gltf_meshes.get(handle)?.primitives.first()?.mesh.clone())
     };
     let names = [
-        "Spruce_A_Bark", "Spruce_A_Leaves", "Spruce_B_Bark", "Spruce_B_Leaves", "Pine_A_Bark",
-        "Pine_A_Leaves", "Pine_B_Bark", "Pine_B_Leaves", "Oak_A_Bark", "Oak_A_Leaves", "Oak_B_Bark",
-        "Oak_B_Leaves", "Birch_A_Bark", "Birch_A_Leaves", "Bush_A_Bark", "Bush_A_Leaves", "Rock_A",
+        "Spruce_A_Bark",
+        "Spruce_A_Leaves",
+        "Spruce_B_Bark",
+        "Spruce_B_Leaves",
+        "Pine_A_Bark",
+        "Pine_A_Leaves",
+        "Pine_B_Bark",
+        "Pine_B_Leaves",
+        "Oak_A_Bark",
+        "Oak_A_Leaves",
+        "Oak_B_Bark",
+        "Oak_B_Leaves",
+        "Birch_A_Bark",
+        "Birch_A_Leaves",
+        "Bush_A_Bark",
+        "Bush_A_Leaves",
+        "Rock_A",
         "Rock_B",
     ];
     let mut found = Vec::new();
@@ -188,9 +220,13 @@ fn spawn_vegetation(
     }
     assets.spawned = true;
     let m = VegetationMaterials::load(&mut images, &mut materials);
-    let tree = |i: usize, bark: &Handle<StandardMaterial>, leaves: &Handle<StandardMaterial>| -> Model {
-        vec![(found[i].clone(), bark.clone()), (found[i + 1].clone(), leaves.clone())]
-    };
+    let tree =
+        |i: usize, bark: &Handle<StandardMaterial>, leaves: &Handle<StandardMaterial>| -> Model {
+            vec![
+                (found[i].clone(), bark.clone()),
+                (found[i + 1].clone(), leaves.clone()),
+            ]
+        };
     let spruce_a = tree(0, &m.spruce_bark, &m.spruce_leaves);
     let spruce_b = tree(2, &m.spruce_bark, &m.spruce_leaves);
     let pine_a = tree(4, &m.pine_bark, &m.pine_leaves);
@@ -239,14 +275,22 @@ fn spawn_vegetation(
                 continue;
             }
             // Keep a strip of open bank along the river and the sea.
-            if [Vec2::ZERO, Vec2::X * 7.0, -Vec2::X * 7.0, Vec2::Y * 7.0, -Vec2::Y * 7.0]
-                .iter()
-                .any(|o| water.depth_at(p + *o) > 0.05)
+            if [
+                Vec2::ZERO,
+                Vec2::X * 7.0,
+                -Vec2::X * 7.0,
+                Vec2::Y * 7.0,
+                -Vec2::Y * 7.0,
+            ]
+            .iter()
+            .any(|o| water.depth_at(p + *o) > 0.05)
             {
                 continue;
             }
-            let dx = heightmap.height_at(p + Vec2::X * 2.0) - heightmap.height_at(p - Vec2::X * 2.0);
-            let dz = heightmap.height_at(p + Vec2::Y * 2.0) - heightmap.height_at(p - Vec2::Y * 2.0);
+            let dx =
+                heightmap.height_at(p + Vec2::X * 2.0) - heightmap.height_at(p - Vec2::X * 2.0);
+            let dz =
+                heightmap.height_at(p + Vec2::Y * 2.0) - heightmap.height_at(p - Vec2::Y * 2.0);
             let slope = (dx * dx + dz * dz).sqrt() / 4.0;
             let yaw = hash2(gx + 3, gz + 5) * std::f32::consts::TAU;
             let pick = hash2(gx + 101, gz + 37);
@@ -257,7 +301,13 @@ fn spawn_vegetation(
                 if hash2(gx * 5 + 2, gz * 3 + 9) < 0.12 {
                     let rock = if pick < 0.5 { &rock_a } else { &rock_b };
                     let s = 0.8 + size * 1.4;
-                    spawn(rock, p, h - 0.3 * s, yaw, Vec3::new(s, s * (0.7 + pick * 0.5), s));
+                    spawn(
+                        rock,
+                        p,
+                        h - 0.3 * s,
+                        yaw,
+                        Vec3::new(s, s * (0.7 + pick * 0.5), s),
+                    );
                     count += 1;
                 }
                 continue;
@@ -305,4 +355,3 @@ fn spawn_vegetation(
     }
     info!("vegetation: {count} instances");
 }
-

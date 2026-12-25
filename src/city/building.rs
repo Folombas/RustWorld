@@ -1868,11 +1868,8 @@ fn build_panel_block(m: &mut BuildingMeshes, spec: &BuildingSpec, rng: &mut Rng)
     let balcony_c = hex(0x8f8d86);
 
     // Main volume + parapet.
-    m.matte.add_box(
-        Vec3::new(0.0, h * 0.5, 0.0),
-        Vec3::new(w, h, d),
-        wall,
-    );
+    m.matte
+        .add_box(Vec3::new(0.0, h * 0.5, 0.0), Vec3::new(w, h, d), wall);
     m.matte.add_box(
         Vec3::new(0.0, h + 0.45, 0.0),
         Vec3::new(w + 0.3, 0.9, d + 0.3),
@@ -1914,13 +1911,53 @@ fn build_panel_block(m: &mut BuildingMeshes, spec: &BuildingSpec, rng: &mut Rng)
         let yc = (f as f32 - 0.5) * fh + 0.15;
         for k in 0..bays_x {
             let x = -xf + 1.0 + (w - 2.0) * (k as f32 + 0.5) / bays_x as f32;
-            m.window_typed(pick_kind(rng), Face::Front, x, yc, xf, zf, win_w, win_h, None);
-            m.window_typed(pick_kind(rng), Face::Back, x, yc, xf, zf, win_w, win_h, None);
+            m.window_typed(
+                pick_kind(rng),
+                Face::Front,
+                x,
+                yc,
+                xf,
+                zf,
+                win_w,
+                win_h,
+                None,
+            );
+            m.window_typed(
+                pick_kind(rng),
+                Face::Back,
+                x,
+                yc,
+                xf,
+                zf,
+                win_w,
+                win_h,
+                None,
+            );
         }
         for k in 0..bays_z {
             let z = -zf + 1.0 + (d - 2.0) * (k as f32 + 0.5) / bays_z as f32;
-            m.window_typed(pick_kind(rng), Face::Right, z, yc, xf, zf, win_w, win_h, None);
-            m.window_typed(pick_kind(rng), Face::Left, z, yc, xf, zf, win_w, win_h, None);
+            m.window_typed(
+                pick_kind(rng),
+                Face::Right,
+                z,
+                yc,
+                xf,
+                zf,
+                win_w,
+                win_h,
+                None,
+            );
+            m.window_typed(
+                pick_kind(rng),
+                Face::Left,
+                z,
+                yc,
+                xf,
+                zf,
+                win_w,
+                win_h,
+                None,
+            );
         }
     }
 
@@ -1992,7 +2029,8 @@ fn build_mall(m: &mut BuildingMeshes, spec: &BuildingSpec, rng: &mut Rng) {
     let h = floors as f32 * fh + 0.6;
 
     // Main volume + roof cap.
-    m.matte.add_box(Vec3::new(0.0, h * 0.5, 0.0), Vec3::new(w, h, d), wall);
+    m.matte
+        .add_box(Vec3::new(0.0, h * 0.5, 0.0), Vec3::new(w, h, d), wall);
     m.matte.add_box(
         Vec3::new(0.0, h + 0.25, 0.0),
         Vec3::new(w + 0.4, 0.5, d + 0.4),
@@ -2016,7 +2054,11 @@ fn build_mall(m: &mut BuildingMeshes, spec: &BuildingSpec, rng: &mut Rng) {
         let yc = 1.2 + r as f32 * (h - 2.4) / rows.max(1) as f32 + pane_h * 0.5;
         for k in 0..bays {
             let x = -xf + 1.5 + (w - 3.0) * (k as f32 + 0.5) / bays as f32;
-            let kind = if rng.chance(0.3) { WinKind::Warm } else { WinKind::Cool };
+            let kind = if rng.chance(0.3) {
+                WinKind::Warm
+            } else {
+                WinKind::Cool
+            };
             m.window_typed(kind, Face::Front, x, yc, xf, zf, 3.4, pane_h, Some(accent));
         }
     }
@@ -2025,7 +2067,17 @@ fn build_mall(m: &mut BuildingMeshes, spec: &BuildingSpec, rng: &mut Rng) {
         for sz in [-1.0f32, 1.0] {
             for k in 0..3 {
                 let z = -zf + d * (k as f32 + 0.5) / 3.0;
-                m.window_typed(WinKind::Cool, if sz > 0.0 { Face::Right } else { Face::Left }, z, h * 0.55, xf, zf, 3.0, 2.6, None);
+                m.window_typed(
+                    WinKind::Cool,
+                    if sz > 0.0 { Face::Right } else { Face::Left },
+                    z,
+                    h * 0.55,
+                    xf,
+                    zf,
+                    3.0,
+                    2.6,
+                    None,
+                );
             }
         }
     }

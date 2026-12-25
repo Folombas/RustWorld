@@ -189,8 +189,22 @@ fn spawn_roads(
         }
     }
 
-    spawn_matte(commands, meshes, &mats.asphalt, "AsphaltRoads", asphalt, root);
-    spawn_matte(commands, meshes, &mats.matte, "RoadMarkings", markings, root);
+    spawn_matte(
+        commands,
+        meshes,
+        &mats.asphalt,
+        "AsphaltRoads",
+        asphalt,
+        root,
+    );
+    spawn_matte(
+        commands,
+        meshes,
+        &mats.matte,
+        "RoadMarkings",
+        markings,
+        root,
+    );
     spawn_matte(commands, meshes, &mats.matte, "CobbleRoads", cobble, root);
     spawn_matte(commands, meshes, &mats.matte, "DirtLanes", dirt, root);
 }
@@ -354,7 +368,14 @@ fn spawn_plazas(
     }
 
     spawn_matte(commands, meshes, &mats.matte, "StonePlazas", stone, root);
-    spawn_matte(commands, meshes, &mats.matte, "ConcretePlazas", concrete, root);
+    spawn_matte(
+        commands,
+        meshes,
+        &mats.matte,
+        "ConcretePlazas",
+        concrete,
+        root,
+    );
     spawn_matte(commands, meshes, &mats.matte, "ParkPaving", park, root);
 }
 

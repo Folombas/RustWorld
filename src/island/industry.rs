@@ -5,11 +5,11 @@
 //! Black smoke from the four tall chimneys is a single dynamically rebuilt mesh of
 //! camera-facing quads with a soft procedural puff texture and per-vertex alpha.
 
-use std::f32::consts::TAU;
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 use bevy::asset::RenderAssetUsages;
-use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::camera::visibility::NoFrustumCulling;
+use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, PrimitiveTopology, TextureDimension, TextureFormat};
@@ -56,15 +56,11 @@ fn asphalt_slab(b: &mut MeshBuilder, x0: f32, z0: f32, x1: f32, z1: f32, y: f32)
         Vec3::new(x1, y, z0),
         Vec3::new(x0, y, z0),
         Color::WHITE,
-        [
-            uv(x0, z1),
-            uv(x1, z1),
-            uv(x1, z0),
-            uv(x0, z0),
-        ],
+        [uv(x0, z1), uv(x1, z1), uv(x1, z0), uv(x0, z0)],
     );
 }
 
+#[allow(clippy::too_many_arguments)]
 fn wall_with_ribs(
     b: &mut MeshBuilder,
     x0: f32,
@@ -112,7 +108,15 @@ fn wall_with_ribs(
     }
     // Dark plinth around the base.
     let plinth = hex(0x4c4d4b);
-    b.add_box_rect(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, 0.03, 0.65, plinth);
+    b.add_box_rect(
+        x0 - 0.12,
+        z0 - 0.12,
+        x1 + 0.12,
+        z1 + 0.12,
+        0.03,
+        0.65,
+        plinth,
+    );
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -165,7 +169,7 @@ fn add_warehouse(
         let t = (i as f32 + 0.5) / ndoors as f32 - 0.5;
         let gx = cx + t * w * 0.72;
         let gw = 5.0;
-        let gh = (h - 2.2).max(4.5).min(5.6);
+        let gh = (h - 2.2).clamp(4.5, 5.6);
         b.add_box(
             Vec3::new(gx, 0.03 + gh * 0.5, front + outward * 0.10),
             Vec3::new(gw + 0.5, gh + 0.4, 0.18),
@@ -233,7 +237,15 @@ fn add_chimney(
         y += h;
         r = r_next;
     }
-    b.add_frustum(Vec3::new(x, y - 0.2, z), r_top + 0.22, r_top + 0.18, 0.9, seg, hex(0x2a2b2d), true);
+    b.add_frustum(
+        Vec3::new(x, y - 0.2, z),
+        r_top + 0.22,
+        r_top + 0.18,
+        0.9,
+        seg,
+        hex(0x2a2b2d),
+        true,
+    );
     // Plinth.
     b.add_box(
         Vec3::new(x, 0.8, z),
@@ -255,24 +267,68 @@ fn add_truck(b: &mut MeshBuilder, pos: Vec3, yaw: f32, cab: Color, trailer: Colo
     let rot = Quat::from_rotation_y(yaw);
     let mut t = MeshBuilder::new();
     // Chassis rail.
-    t.add_box(Vec3::new(6.4, 0.72, 0.0), Vec3::new(12.6, 0.32, 1.5), hex(0x27292b));
+    t.add_box(
+        Vec3::new(6.4, 0.72, 0.0),
+        Vec3::new(12.6, 0.32, 1.5),
+        hex(0x27292b),
+    );
     // Cab.
     t.add_box(Vec3::new(1.35, 1.95, 0.0), Vec3::new(2.6, 2.5, 2.45), cab);
-    t.add_box(Vec3::new(1.35, 3.32, 0.0), Vec3::new(2.2, 0.26, 2.2), shade(cab, 0.8));
+    t.add_box(
+        Vec3::new(1.35, 3.32, 0.0),
+        Vec3::new(2.2, 0.26, 2.2),
+        shade(cab, 0.8),
+    );
     // Windscreen (dark glass) on the front (+X face).
-    t.add_box(Vec3::new(2.68, 2.35, 0.0), Vec3::new(0.10, 0.95, 2.0), hex(0x1a2733));
-    t.add_box(Vec3::new(1.5, 2.35, 1.23), Vec3::new(1.2, 0.85, 0.08), hex(0x1c2a36));
-    t.add_box(Vec3::new(1.5, 2.35, -1.23), Vec3::new(1.2, 0.85, 0.08), hex(0x1c2a36));
+    t.add_box(
+        Vec3::new(2.68, 2.35, 0.0),
+        Vec3::new(0.10, 0.95, 2.0),
+        hex(0x1a2733),
+    );
+    t.add_box(
+        Vec3::new(1.5, 2.35, 1.23),
+        Vec3::new(1.2, 0.85, 0.08),
+        hex(0x1c2a36),
+    );
+    t.add_box(
+        Vec3::new(1.5, 2.35, -1.23),
+        Vec3::new(1.2, 0.85, 0.08),
+        hex(0x1c2a36),
+    );
     // Bumper & grille.
-    t.add_box(Vec3::new(2.72, 0.95, 0.0), Vec3::new(0.22, 0.5, 2.35), hex(0x2e3134));
+    t.add_box(
+        Vec3::new(2.72, 0.95, 0.0),
+        Vec3::new(0.22, 0.5, 2.35),
+        hex(0x2e3134),
+    );
     // Fuel tanks.
-    t.add_box(Vec3::new(2.7, 0.78, 1.05), Vec3::new(1.3, 0.55, 0.45), hex(0x53585c));
+    t.add_box(
+        Vec3::new(2.7, 0.78, 1.05),
+        Vec3::new(1.3, 0.55, 0.45),
+        hex(0x53585c),
+    );
     // Trailer box with a coloured side stripe.
-    t.add_box(Vec3::new(8.1, 2.65, 0.0), Vec3::new(8.8, 2.9, 2.55), trailer);
-    t.add_box(Vec3::new(8.1, 1.75, 0.0), Vec3::new(8.84, 0.42, 2.6), shade(cab, 0.92));
-    t.add_box(Vec3::new(8.1, 3.92, 0.0), Vec3::new(8.84, 0.14, 2.6), shade(trailer, 0.82));
+    t.add_box(
+        Vec3::new(8.1, 2.65, 0.0),
+        Vec3::new(8.8, 2.9, 2.55),
+        trailer,
+    );
+    t.add_box(
+        Vec3::new(8.1, 1.75, 0.0),
+        Vec3::new(8.84, 0.42, 2.6),
+        shade(cab, 0.92),
+    );
+    t.add_box(
+        Vec3::new(8.1, 3.92, 0.0),
+        Vec3::new(8.84, 0.14, 2.6),
+        shade(trailer, 0.82),
+    );
     // Rear doors.
-    t.add_box(Vec3::new(12.52, 2.65, 0.0), Vec3::new(0.08, 2.6, 2.3), hex(0x3c4044));
+    t.add_box(
+        Vec3::new(12.52, 2.65, 0.0),
+        Vec3::new(0.08, 2.6, 2.3),
+        hex(0x3c4044),
+    );
     // Wheels: front axle + two rear axles.
     for wx in [1.6f32, 9.2, 10.9] {
         for wz in [-1.12f32, 1.12] {
@@ -304,10 +360,15 @@ fn add_container(b: &mut MeshBuilder, pos: Vec3, yaw: f32, c: Color) {
         t.add_box(Vec3::new(x, 1.4, -1.24), Vec3::new(0.14, 2.3, 0.06), dark);
         x += 0.55;
     }
-    t.add_box(Vec3::new(0.0, 2.75, 0.0), Vec3::new(6.2, 0.12, 2.55), shade(c, 1.08));
+    t.add_box(
+        Vec3::new(0.0, 2.75, 0.0),
+        Vec3::new(6.2, 0.12, 2.55),
+        shade(c, 1.08),
+    );
     b.append_transformed(&t, Mat4::from_rotation_translation(rot, pos));
 }
 
+#[allow(clippy::too_many_arguments)]
 fn add_garage_row(
     b: &mut MeshBuilder,
     x_start: f32,
@@ -325,7 +386,15 @@ fn add_garage_row(
         let x1 = x0 + w;
         let cx = (x0 + x1) * 0.5;
         let wall = palette[i % palette.len()];
-        b.add_box_rect(x0, z_center - d * 0.5, x1, z_center + d * 0.5, 0.03, h, wall);
+        b.add_box_rect(
+            x0,
+            z_center - d * 0.5,
+            x1,
+            z_center + d * 0.5,
+            0.03,
+            h,
+            wall,
+        );
         // Slightly overhanging flat roof with a lip.
         b.add_box(
             Vec3::new(cx, h + 0.12, z_center),
@@ -353,7 +422,11 @@ fn add_garage_row(
         );
         for s in 0..6 {
             b.add_box(
-                Vec3::new(cx, 0.3 + s as f32 * (door_y * 2.0 - 0.5) / 5.0, face + out * 0.16),
+                Vec3::new(
+                    cx,
+                    0.3 + s as f32 * (door_y * 2.0 - 0.5) / 5.0,
+                    face + out * 0.16,
+                ),
                 Vec3::new(w - 1.2, 0.07, 0.06),
                 shade(gate_col, 1.12),
             );
@@ -422,7 +495,14 @@ pub fn spawn_industry(
 
     // ---- Roads: access road from the city + internal lanes ---------------------------
     asphalt_slab(&mut asphalt, 271.0, 198.0, 283.0, IND_Z1 - 2.0, 0.045);
-    asphalt_slab(&mut asphalt, IND_X0 + 4.0, 300.0, IND_X1 - 4.0, 309.0, 0.045);
+    asphalt_slab(
+        &mut asphalt,
+        IND_X0 + 4.0,
+        300.0,
+        IND_X1 - 4.0,
+        309.0,
+        0.045,
+    );
     asphalt_slab(&mut asphalt, IND_X0 + 4.0, 372.5, 276.0, 378.0, 0.045);
     // Kerbs along the internal road.
     let kerb = hex(0xb2b0a8);
@@ -432,13 +512,29 @@ pub fn spawn_industry(
     // Dashed centre line on the access road.
     let mut z = 205.0;
     while z < IND_Z1 - 6.0 {
-        slab(&mut asphalt, 276.85, z, 277.15, z + 3.0, 0.055, hex(0xe6e0c8));
+        slab(
+            &mut asphalt,
+            276.85,
+            z,
+            277.15,
+            z + 3.0,
+            0.055,
+            hex(0xe6e0c8),
+        );
         z += 8.0;
     }
     // Dashed line on the internal road.
     let mut x = IND_X0 + 8.0;
     while x < IND_X1 - 8.0 {
-        slab(&mut asphalt, x, 304.35, x + 3.0, 304.65, 0.055, hex(0xe6e0c8));
+        slab(
+            &mut asphalt,
+            x,
+            304.35,
+            x + 3.0,
+            304.65,
+            0.055,
+            hex(0xe6e0c8),
+        );
         x += 8.0;
     }
 
@@ -455,12 +551,20 @@ pub fn spawn_industry(
             let (mx1, mz1) = (bx + (ex - bx) * c, bz + (ez - bz) * c);
             b.add_box(
                 Vec3::new((mx0 + mx1) * 0.5, 1.05, (mz0 + mz1) * 0.5),
-                Vec3::new((mx1 - mx0).abs().max(0.28), 2.0, (mz1 - mz0).abs().max(0.28)),
+                Vec3::new(
+                    (mx1 - mx0).abs().max(0.28),
+                    2.0,
+                    (mz1 - mz0).abs().max(0.28),
+                ),
                 fence_c,
             );
             b.add_box(
                 Vec3::new((mx0 + mx1) * 0.5, 2.12, (mz0 + mz1) * 0.5),
-                Vec3::new((mx1 - mx0).abs().max(0.12), 0.12, (mz1 - mz0).abs().max(0.12)),
+                Vec3::new(
+                    (mx1 - mx0).abs().max(0.12),
+                    0.12,
+                    (mz1 - mz0).abs().max(0.12),
+                ),
                 fence_top,
             );
             b.add_box(
@@ -478,8 +582,16 @@ pub fn spawn_industry(
     fence_run(fx1, fz0, fx1, fz1);
     // Gate posts.
     for gx in [270.0f32, 284.0] {
-        b.add_box(Vec3::new(gx, 1.9, fz0), Vec3::new(0.7, 3.8, 0.7), hex(0x6f706c));
-        b.add_box(Vec3::new(gx, 3.9, fz0), Vec3::new(0.9, 0.25, 0.9), hex(0xd8a61e));
+        b.add_box(
+            Vec3::new(gx, 1.9, fz0),
+            Vec3::new(0.7, 3.8, 0.7),
+            hex(0x6f706c),
+        );
+        b.add_box(
+            Vec3::new(gx, 3.9, fz0),
+            Vec3::new(0.9, 0.25, 0.9),
+            hex(0xd8a61e),
+        );
     }
     // Yellow/black hazard stripes on the gate posts.
     for k in 0..3 {
@@ -535,7 +647,15 @@ pub fn spawn_industry(
     {
         let (cx, cz) = (316.0, 337.0);
         let (w, d, h) = (32.0, 20.0, 11.0);
-        b.add_box_rect(cx - w * 0.5, cz - d * 0.5, cx + w * 0.5, cz + d * 0.5, 0.03, h, hex(0x6e5648));
+        b.add_box_rect(
+            cx - w * 0.5,
+            cz - d * 0.5,
+            cx + w * 0.5,
+            cz + d * 0.5,
+            0.03,
+            h,
+            hex(0x6e5648),
+        );
         // Brick pilasters.
         for i in 0..7 {
             let x = cx - w * 0.5 + 0.4 + i as f32 * (w - 0.8) / 6.0;
@@ -564,8 +684,24 @@ pub fn spawn_industry(
             }
         }
         // Annex block.
-        b.add_box_rect(cx + 18.0, cz - 7.0, cx + 26.0, cz + 7.0, 0.03, 7.4, hex(0x5d5f5e));
-        slab(&mut b, cx + 17.6, cz - 7.4, cx + 26.4, cz + 7.4, 7.55, hex(0x3f4347));
+        b.add_box_rect(
+            cx + 18.0,
+            cz - 7.0,
+            cx + 26.0,
+            cz + 7.0,
+            0.03,
+            7.4,
+            hex(0x5d5f5e),
+        );
+        slab(
+            &mut b,
+            cx + 17.6,
+            cz - 7.4,
+            cx + 26.4,
+            cz + 7.4,
+            7.55,
+            hex(0x3f4347),
+        );
         // Sawtooth roof on the main hall: three pitched lights.
         for i in 0..3 {
             let x0 = cx - w * 0.5 + i as f32 * (w / 3.0);
@@ -611,12 +747,29 @@ pub fn spawn_industry(
             let x0 = cx - w * 0.5 + i as f32 * (w / 3.0);
             let pk = x0 + (w / 3.0) * 0.78;
             let x1 = x0 + w / 3.0;
-            slab(&mut b, pk, cz - d * 0.5 - 0.4, x1, cz + d * 0.5 + 0.4, h + 3.0, hex(0x4b5055));
+            slab(
+                &mut b,
+                pk,
+                cz - d * 0.5 - 0.4,
+                x1,
+                cz + d * 0.5 + 0.4,
+                h + 3.0,
+                hex(0x4b5055),
+            );
             let _ = (x0, x1);
             i += 1;
         }
         // Tall factory chimney.
-        add_chimney(&mut b, 349.0, 353.0, 47.0, 2.5, 1.55, hex(0x7a6a5d), hex(0xd9d3c7));
+        add_chimney(
+            &mut b,
+            349.0,
+            353.0,
+            47.0,
+            2.5,
+            1.55,
+            hex(0x7a6a5d),
+            hex(0xd9d3c7),
+        );
         // Pipes from the hall to the chimney.
         b.add_box(
             Vec3::new(342.0, 9.5, 350.0),
@@ -635,16 +788,42 @@ pub fn spawn_industry(
         let (cx, cz) = (318.0, 284.0);
         let (w, d, h) = (36.0, 18.0, 13.0);
         // Main hall.
-        b.add_box_rect(cx - w * 0.5, cz - d * 0.5, cx + w * 0.5, cz + d * 0.5, 0.03, h, hex(0x555b60));
+        b.add_box_rect(
+            cx - w * 0.5,
+            cz - d * 0.5,
+            cx + w * 0.5,
+            cz + d * 0.5,
+            0.03,
+            h,
+            hex(0x555b60),
+        );
         // Steel frame columns and beams.
         let steel = hex(0x33383d);
         for i in 0..7 {
             let x = cx - w * 0.5 + i as f32 * w / 6.0;
-            b.add_box(Vec3::new(x, h * 0.5, cz + d * 0.5 + 0.18), Vec3::new(0.6, h, 0.36), steel);
+            b.add_box(
+                Vec3::new(x, h * 0.5, cz + d * 0.5 + 0.18),
+                Vec3::new(0.6, h, 0.36),
+                steel,
+            );
         }
         for k in 0..3 {
             let z = cz - d * 0.5 + k as f32 * d / 2.0;
-            b.add_box(Vec3::new(cx, h * 0.5, z + if k == 0 { -0.18 } else if k == 2 { 0.18 } else { 0.0 }), Vec3::new(w + 0.3, 0.5, 0.4), steel);
+            b.add_box(
+                Vec3::new(
+                    cx,
+                    h * 0.5,
+                    z + if k == 0 {
+                        -0.18
+                    } else if k == 2 {
+                        0.18
+                    } else {
+                        0.0
+                    },
+                ),
+                Vec3::new(w + 0.3, 0.5, 0.4),
+                steel,
+            );
         }
         // Window bands (warm glow at night) on both long facades.
         for row in 0..2 {
@@ -657,18 +836,73 @@ pub fn spawn_industry(
             }
         }
         // Boiler house (taller block) on the west side.
-        b.add_box_rect(cx - 21.0, cz - 9.0, cx - 9.0, cz + 9.0, 0.03, 19.0, hex(0x484e52));
-        slab(&mut b, cx - 21.4, cz - 9.4, cx - 8.6, cz + 9.4, 19.15, hex(0x353a3e));
+        b.add_box_rect(
+            cx - 21.0,
+            cz - 9.0,
+            cx - 9.0,
+            cz + 9.0,
+            0.03,
+            19.0,
+            hex(0x484e52),
+        );
+        slab(
+            &mut b,
+            cx - 21.4,
+            cz - 9.4,
+            cx - 8.6,
+            cz + 9.4,
+            19.15,
+            hex(0x353a3e),
+        );
         // Gantry and pipes.
-        b.add_box(Vec3::new(cx - 8.0, 12.0, cz), Vec3::new(3.0, 1.0, 2.0), hex(0x3c4145));
-        b.add_box(Vec3::new(cx - 2.0, 14.6, cz - 5.0), Vec3::new(18.0, 1.2, 1.2), hex(0x4c5155));
+        b.add_box(
+            Vec3::new(cx - 8.0, 12.0, cz),
+            Vec3::new(3.0, 1.0, 2.0),
+            hex(0x3c4145),
+        );
+        b.add_box(
+            Vec3::new(cx - 2.0, 14.6, cz - 5.0),
+            Vec3::new(18.0, 1.2, 1.2),
+            hex(0x4c5155),
+        );
         // Three chimneys at the back (north).
-        add_chimney(&mut b, 334.0, 274.5, 25.0, 1.7, 1.15, hex(0x9a9d9f), hex(0x6d7174));
-        add_chimney(&mut b, 341.0, 274.5, 30.0, 1.8, 1.2, hex(0x9a9d9f), hex(0x6d7174));
-        add_chimney(&mut b, 348.0, 274.5, 35.0, 1.9, 1.25, hex(0x9a9d9f), hex(0x6d7174));
+        add_chimney(
+            &mut b,
+            334.0,
+            274.5,
+            25.0,
+            1.7,
+            1.15,
+            hex(0x9a9d9f),
+            hex(0x6d7174),
+        );
+        add_chimney(
+            &mut b,
+            341.0,
+            274.5,
+            30.0,
+            1.8,
+            1.2,
+            hex(0x9a9d9f),
+            hex(0x6d7174),
+        );
+        add_chimney(
+            &mut b,
+            348.0,
+            274.5,
+            35.0,
+            1.9,
+            1.25,
+            hex(0x9a9d9f),
+            hex(0x6d7174),
+        );
         // Coal heap + conveyor.
         let coal = hex(0x17181b);
-        for (dx, dz, r, hh) in [(0.0f32, 0.0f32, 8.0f32, 5.2f32), (5.5, 1.5, 5.5, 3.8), (-5.0, 2.0, 4.2, 2.7)] {
+        for (dx, dz, r, hh) in [
+            (0.0f32, 0.0f32, 8.0f32, 5.2f32),
+            (5.5, 1.5, 5.5, 3.8),
+            (-5.0, 2.0, 4.2, 2.7),
+        ] {
             b.add_frustum(
                 Vec3::new(cx + 13.0 + dx, 0.03, cz + 12.0 + dz),
                 r,
@@ -690,15 +924,31 @@ pub fn spawn_industry(
         let q = Quat::from_rotation_y(yaw) * Quat::from_rotation_z(pitch);
         let mut conv = MeshBuilder::new();
         conv.add_box(Vec3::ZERO, Vec3::new(len, 0.75, 1.3), hex(0x3e4448));
-        conv.add_box(Vec3::new(0.0, 0.45, 0.0), Vec3::new(len, 0.1, 1.4), hex(0x565c60));
+        conv.add_box(
+            Vec3::new(0.0, 0.45, 0.0),
+            Vec3::new(len, 0.1, 1.4),
+            hex(0x565c60),
+        );
         b.append_transformed(&conv, Mat4::from_rotation_translation(q, mid));
         // Conveyor legs.
         for t in [0.25f32, 0.55, 0.85] {
             let p = a + dir * t;
-            b.add_box(Vec3::new(p.x, p.y * 0.5, p.z), Vec3::new(0.35, p.y, 0.35), steel);
+            b.add_box(
+                Vec3::new(p.x, p.y * 0.5, p.z),
+                Vec3::new(0.35, p.y, 0.35),
+                steel,
+            );
         }
         // Coal yard retaining wall.
-        b.add_box_rect(cx + 2.0, cz + 18.5, cx + 25.0, cz + 19.2, 0.03, 1.2, hex(0x6c6e6c));
+        b.add_box_rect(
+            cx + 2.0,
+            cz + 18.5,
+            cx + 25.0,
+            cz + 19.2,
+            0.03,
+            1.2,
+            hex(0x6c6e6c),
+        );
     }
 
     // ---- Garages: two rows of boxes facing a narrow lane ------------------------------
@@ -709,30 +959,87 @@ pub fn spawn_industry(
         hex(0x6f7972),
         hex(0x8a857c),
     ];
-    add_garage_row(&mut b, 174.0, 9, 5.3, 6.6, 3.2, 369.0, true, &garage_palette);
-    add_garage_row(&mut b, 222.0, 9, 5.3, 6.6, 3.2, 380.5, false, &garage_palette);
+    add_garage_row(
+        &mut b,
+        174.0,
+        9,
+        5.3,
+        6.6,
+        3.2,
+        369.0,
+        true,
+        &garage_palette,
+    );
+    add_garage_row(
+        &mut b,
+        222.0,
+        9,
+        5.3,
+        6.6,
+        3.2,
+        380.5,
+        false,
+        &garage_palette,
+    );
 
     // ---- Containers, tanks and pipes ---------------------------------------------------
     add_container(&mut b, Vec3::new(262.0, 0.03, 281.0), 0.0, hex(0x8a3b31));
     add_container(&mut b, Vec3::new(262.0, 0.03, 284.4), 0.0, hex(0x2f5f78));
     add_container(&mut b, Vec3::new(263.1, 2.66, 282.7), 0.12, hex(0x3f6a4c));
-    add_container(&mut b, Vec3::new(292.0, 0.03, 322.0), 1.5708, hex(0xb0792d));
-    add_container(&mut b, Vec3::new(292.0, 2.66, 322.0), 1.5708, hex(0x4f5f6b));
+    add_container(
+        &mut b,
+        Vec3::new(292.0, 0.03, 322.0),
+        FRAC_PI_2,
+        hex(0xb0792d),
+    );
+    add_container(
+        &mut b,
+        Vec3::new(292.0, 2.66, 322.0),
+        FRAC_PI_2,
+        hex(0x4f5f6b),
+    );
     // Vertical fuel tanks near the power station.
-    for (tx, tz, r, hh) in [(292.0f32, 273.0f32, 3.4f32, 7.5f32), (300.0, 273.0, 3.4, 7.5)] {
+    for (tx, tz, r, hh) in [
+        (292.0f32, 273.0f32, 3.4f32, 7.5f32),
+        (300.0, 273.0, 3.4, 7.5),
+    ] {
         b.add_cylinder(Vec3::new(tx, 0.03, tz), r, hh, 16, hex(0xd8d6ce));
-        b.add_frustum(Vec3::new(tx, hh + 0.03, tz), r + 0.2, r * 0.6, 1.4, 16, hex(0xbfbdb5), true);
-        b.add_box(Vec3::new(tx, hh * 0.55, tz + r + 0.05), Vec3::new(4.8, 0.2, 0.12), hex(0x9a3830));
+        b.add_frustum(
+            Vec3::new(tx, hh + 0.03, tz),
+            r + 0.2,
+            r * 0.6,
+            1.4,
+            16,
+            hex(0xbfbdb5),
+            true,
+        );
+        b.add_box(
+            Vec3::new(tx, hh * 0.55, tz + r + 0.05),
+            Vec3::new(4.8, 0.2, 0.12),
+            hex(0x9a3830),
+        );
     }
 
     // ---- Trucks (процедурные фуры) ------------------------------------------------------
     let truck_spots: [(f32, f32, f32, Color, Color); 6] = [
         (214.0, 297.5, 0.0, hex(0xb63a32), hex(0xe3e0d8)),
-        (243.0, 297.5, std::f32::consts::PI, hex(0x2f5f8a), hex(0xd8dce0)),
+        (
+            243.0,
+            297.5,
+            std::f32::consts::PI,
+            hex(0x2f5f8a),
+            hex(0xd8dce0),
+        ),
         (298.0, 368.0, 0.0, hex(0x3e6b45), hex(0xd9d6cc)),
         (300.5, 313.5, 0.0, hex(0xc7a12c), hex(0xe6e3db)),
         (234.0, 375.3, 0.0, hex(0x7a3d2e), hex(0xdedad0)),
-        (186.0, 375.3, std::f32::consts::PI, hex(0x394b5e), hex(0xd3d6d8)),
+        (
+            186.0,
+            375.3,
+            std::f32::consts::PI,
+            hex(0x394b5e),
+            hex(0xd3d6d8),
+        ),
     ];
     for (x, z, yaw, cab, trailer) in truck_spots {
         add_truck(&mut b, Vec3::new(x, 0.04, z), yaw, cab, trailer);
@@ -757,9 +1064,21 @@ pub fn spawn_industry(
         (356.0, 363.0),
     ];
     for (lx, lz) in lamp_spots {
-        b.add_box(Vec3::new(lx, 3.2, lz), Vec3::new(0.22, 6.4, 0.22), hex(0x2b3034));
-        b.add_box(Vec3::new(lx, 6.45, lz + 0.55), Vec3::new(0.16, 0.14, 1.5), hex(0x2b3034));
-        b.add_box(Vec3::new(lx, 6.32, lz + 1.2), Vec3::new(0.6, 0.22, 0.9), hex(0xffd58a));
+        b.add_box(
+            Vec3::new(lx, 3.2, lz),
+            Vec3::new(0.22, 6.4, 0.22),
+            hex(0x2b3034),
+        );
+        b.add_box(
+            Vec3::new(lx, 6.45, lz + 0.55),
+            Vec3::new(0.16, 0.14, 1.5),
+            hex(0x2b3034),
+        );
+        b.add_box(
+            Vec3::new(lx, 6.32, lz + 1.2),
+            Vec3::new(0.6, 0.22, 0.9),
+            hex(0xffd58a),
+        );
         let p = Vec3::new(lx, 6.1, lz + 1.2);
         commands.spawn((
             Name::new("IndustrialLamp"),
@@ -823,11 +1142,27 @@ impl Default for SmokeEmitters {
         Self {
             chimneys: vec![
                 // Factory chimney (top at 47 m).
-                Chimney { pos: Vec3::new(349.0, 47.3, 353.0), size: 2.6, rise: 4.4 },
+                Chimney {
+                    pos: Vec3::new(349.0, 47.3, 353.0),
+                    size: 2.6,
+                    rise: 4.4,
+                },
                 // Power station chimneys.
-                Chimney { pos: Vec3::new(334.0, 25.3, 274.5), size: 1.9, rise: 3.5 },
-                Chimney { pos: Vec3::new(341.0, 30.3, 274.5), size: 2.0, rise: 3.8 },
-                Chimney { pos: Vec3::new(348.0, 35.3, 274.5), size: 2.1, rise: 4.1 },
+                Chimney {
+                    pos: Vec3::new(334.0, 25.3, 274.5),
+                    size: 1.9,
+                    rise: 3.5,
+                },
+                Chimney {
+                    pos: Vec3::new(341.0, 30.3, 274.5),
+                    size: 2.0,
+                    rise: 3.8,
+                },
+                Chimney {
+                    pos: Vec3::new(348.0, 35.3, 274.5),
+                    size: 2.1,
+                    rise: 4.1,
+                },
             ],
         }
     }
@@ -884,8 +1219,7 @@ fn smoke_texture() -> Image {
             let r = (nx * nx + ny * ny).sqrt();
             // Soft radial falloff with a little lumpy noise so puffs are not perfect circles.
             let lump = 0.78
-                + 0.22
-                    * ((nx * 5.3).sin() * (ny * 4.7).cos() + (nx * 9.1 + ny * 7.3).sin() * 0.5);
+                + 0.22 * ((nx * 5.3).sin() * (ny * 4.7).cos() + (nx * 9.1 + ny * 7.3).sin() * 0.5);
             let a = ((1.0 - r).clamp(0.0, 1.0)).powf(1.7) * lump;
             data.extend_from_slice(&[255, 255, 255, (a * 255.0).clamp(0.0, 255.0) as u8]);
         }
@@ -958,10 +1292,8 @@ fn update_smoke(
                 0.0,
                 (age * 0.43 + seed2 * TAU).cos() * (0.35 + t * 2.0),
             );
-            let pos = ch.pos
-                + Vec3::Y * (age * ch.rise)
-                + wind * (age * 0.55 + seed2 * 0.8)
-                + wobble;
+            let pos =
+                ch.pos + Vec3::Y * (age * ch.rise) + wind * (age * 0.55 + seed2 * 0.8) + wobble;
             let size = ch.size * (0.42 + t * 3.2);
             let spin = seed * TAU + age * 0.35 * if seed > 0.5 { 1.0 } else { -1.0 };
             let rx = (right * spin.cos() + up * spin.sin()) * size;

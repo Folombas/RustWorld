@@ -89,6 +89,30 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
 
 ## Отчёты сессий
 
+### Сессия Mistral Vibe, 2026-12-25 (оптимизация FPS + супер-тесты)
+
+- **Базовая линия FPS (debug, GTX 1060, шумная машина):** центр ~33–38,
+  пауза ~41, промзона ~38, спальники ~42.
+- **Оптимизации** (коммит `5189756`): удалено мёртвое `DayCycle::cloud_time`;
+  `update_environment` early-out при неизменном `hour` (пауза/ speed=0 больше
+  не перезагружает свет и emissive каждый кадр); `update_water_lighting` пишет
+  материал только при реальном изменении (epsilon); меш воды throttle 15 Гц
+  (симуляция остаётся 30 Гц fixed step); дым throttle 30 Гц.
+- **После:** центр ~52, пауза ~53, промзона ~56, спальники ~53 FPS.
+  Визуально проверено: вода, дым, все три зоны целы.
+- **Супер-тесты** (22 зелёных): детерминизм симуляции воды, границы/NaN
+  математики дня/ночи, 6 тестов CLI (включая регресс-гарды `--screenshot`),
+  4 теста контрактов ассетов (`tests/assets.rs`), perf guard генерации плана.
+  `parse_args` рефакторен в тестируемый `parse_args_from` → `ParseOutcome`.
+- **Чистота кода:** clippy `--all-targets -- -D warnings` чистый (исправлены
+  2 ошибки FRAC_PI_2, derive Default, as_chunks, checked_div, clamp),
+  `cargo fmt` отформатирован, `scripts/check.sh` работает.
+- **Новые файлы:** `docs/TESTING.md`, `scripts/check.sh`, `tests/assets.rs`.
+- **Segfault при выходе:** pre-existing (подтверждено на базовом коммите),
+  teardown Bevy/wgpu/NVIDIA — вне покрытия, задокументировано.
+- **Не покрыто:** реальный GPU readback, headless-прогон полного App, реальный FPS
+  (шумная shared-машина). Детали — docs/TESTING.md.
+
 ### Сессия Mistral Vibe, 2026-12-25 (исправления по спецификации: шаги 1–3)
 
 - **Шаг 1 — мёртвый код удалён** (коммит `eb265ac`): `src/env/sky.rs` +

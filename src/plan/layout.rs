@@ -303,7 +303,12 @@ impl PlanBuilder {
         };
         self.occ.reserve_circle(pos, r);
         let seed = self.rng.range_i32(1, i32::MAX) as u32;
-        self.plan.junk.push(JunkSpec { pos, yaw, kind, seed });
+        self.plan.junk.push(JunkSpec {
+            pos,
+            yaw,
+            kind,
+            seed,
+        });
     }
 
     /// True if `p` lies inside another road's band (or a bridge), used to keep
@@ -1641,9 +1646,7 @@ impl PlanBuilder {
         );
 
         // Boutique row along the southern edge of the plaza.
-        const SHOP_WALLS: [u32; 6] = [
-            0xe8e2d4, 0xd9cbb4, 0xc9d4d9, 0xe4d2c2, 0xd4d9c9, 0xe0d8c8,
-        ];
+        const SHOP_WALLS: [u32; 6] = [0xe8e2d4, 0xd9cbb4, 0xc9d4d9, 0xe4d2c2, 0xd4d9c9, 0xe0d8c8];
         let mut x = 196.0;
         let mut i = 0;
         while x < 252.0 {
@@ -2112,6 +2115,20 @@ mod tests {
         let a = build_city_plan();
         let b = build_city_plan();
         assert_eq!(a, b, "CityPlan must be identical for the same DEFAULT_SEED");
+    }
+
+    /// Perf regression guard: plan generation runs once at startup and must
+    /// stay far below a second even on slow machines. A 10x slowdown means
+    /// a pathological regression in the generator.
+    #[test]
+    fn plan_generation_stays_within_time_budget() {
+        let start = std::time::Instant::now();
+        let _ = build_city_plan();
+        let elapsed = start.elapsed().as_secs_f64();
+        assert!(
+            elapsed < 1.0,
+            "plan generation took {elapsed:.2}s — investigate a performance regression"
+        );
     }
 
     /// The plan must contain all three city zones and their key objects.

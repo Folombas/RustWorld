@@ -210,13 +210,22 @@ pub fn setup_materials(
 
     // Photographic asphalt for the carriageways (CC0 `asphalt_02` from the donor assets).
     let asphalt_diff = images.add(crate::island::terrain_material::texture(
-        "asphalt_02", "diff", 1024, true,
+        "asphalt_02",
+        "diff",
+        1024,
+        true,
     ));
     let asphalt_nor = images.add(crate::island::terrain_material::texture(
-        "asphalt_02", "nor_gl", 512, false,
+        "asphalt_02",
+        "nor_gl",
+        512,
+        false,
     ));
     let asphalt_arm = images.add(crate::island::terrain_material::texture(
-        "asphalt_02", "arm", 512, false,
+        "asphalt_02",
+        "arm",
+        512,
+        false,
     ));
     let asphalt = standard.add(StandardMaterial {
         base_color: Color::WHITE,

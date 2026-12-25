@@ -75,7 +75,12 @@ impl Plugin for IslandPlugin {
             )
             .add_systems(
                 Update,
-                (water::simulate, water::update_water_mesh, water::update_water_lighting).chain(),
+                (
+                    water::simulate,
+                    water::update_water_mesh,
+                    water::update_water_lighting,
+                )
+                    .chain(),
             )
             .add_plugins((
                 environment::IslandEnvPlugin,
@@ -118,12 +123,7 @@ pub fn plateau_mask(p: Vec2) -> f32 {
         16.0,
     );
     // A connecting corridor along the access road keeps the slope gentle.
-    let corridor = rounded_rect_sdf(
-        p,
-        Vec2::new(277.0, 250.0),
-        Vec2::new(18.0, 40.0),
-        8.0,
-    );
+    let corridor = rounded_rect_sdf(p, Vec2::new(277.0, 250.0), Vec2::new(18.0, 40.0), 8.0);
     let d = city.min(ind).min(corridor);
     1.0 - smoothstep(0.0, 58.0, d)
 }
@@ -140,7 +140,10 @@ pub fn is_built_up(p: Vec2) -> bool {
     let ind = rounded_rect_sdf(
         p,
         Vec2::new((IND_X0 + IND_X1) * 0.5, (IND_Z0 + IND_Z1) * 0.5),
-        Vec2::new((IND_X1 - IND_X0) * 0.5 + 10.0, (IND_Z1 - IND_Z0) * 0.5 + 10.0),
+        Vec2::new(
+            (IND_X1 - IND_X0) * 0.5 + 10.0,
+            (IND_Z1 - IND_Z0) * 0.5 + 10.0,
+        ),
         16.0,
     );
     city.min(ind) < 0.0 || (p.x - 277.0).abs() < 10.0 && p.y > 205.0 && p.y < 275.0

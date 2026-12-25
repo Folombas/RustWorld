@@ -223,7 +223,7 @@ public, но без LICENSE — см. раздел 11).
 | Требование | Цель | Фактическое состояние |
 |---|---|---|
 | Производительность | стабильный 60 FPS на GTX 1060 6GB | измерено **40–58 FPS** в debug-сборке 1600×900 (Vulkan); release не замерялся |
-| Надёжность | чистая сборка, зелёные тесты | `cargo check` без варнингов, 8/8 unit-тестов |
+| Надёжность | чистая сборка, зелёные тесты | `cargo check` без варнингов, 22 теста зелёные, clippy/fmt чистые |
 | Детерминизм | идентичный город при одном seed | SplitMix64 RNG, фиксированный `DEFAULT_SEED`; **теста на детерминизм нет** (см. раздел 9) |
 | Кроссплатформенность | Windows/Linux/macOS | проверена только **Linux/X11 + Vulkan (NVIDIA 580)**; остальные платформы не проверялись |
 | Запуск в агентских окружениях | корректный Vulkan | требуются чистый `LD_LIBRARY_PATH` (`env -u LD_LIBRARY_PATH cargo run`) — задокументировано |
@@ -275,7 +275,10 @@ public, но без LICENSE — см. раздел 11).
 
 ## 9. Тестирование и проверки
 
-**Покрыто (8 unit-тестов, `cargo test`):**
+Полное описание стратегии: [docs/TESTING.md](TESTING.md). Проверки:
+`./scripts/check.sh` (fmt + clippy `-D warnings` + все тесты).
+
+**Покрыто (22 теста, `cargo test`):**
 
 | Тест | Модуль | Что проверяет |
 |---|---|---|
@@ -287,6 +290,12 @@ public, но без LICENSE — см. раздел 11).
 | `springs_parser_skips_comments_and_malformed_lines` | `island/water.rs` | парсер родников |
 | `plan_is_deterministic_for_same_seed` | `plan/layout.rs` | **детерминизм**: два генерации с одним seed дают идентичный `CityPlan` |
 | `plan_contains_all_zones` | `plan/layout.rs` | presence усадьбы, башен, ТЦ, фонтанов, статуй, панельных домов, мусора, грунтовых проездов |
+| `plan_generation_stays_within_time_budget` | `plan/layout.rs` | perf guard: генерация плана < 1 с |
+| `simulation_is_deterministic_and_finite` | `island/water.rs` | детерминизм и отсутствие NaN в CPU-симуляции воды |
+| `sun_elevation_is_finite_and_bounded_all_day` | `env/lighting.rs` | нет NaN/Inf и выхода за максимум дуги солнца весь день |
+| `day_factors_stay_in_unit_range` | `env/lighting.rs` | факторы света всегда в [0, 1] |
+| 6 тестов CLI (`dev.rs`) | `dev.rs` | `--screenshot` падает с code 2 (регресс-гарды), парсинг флагов, freeze clock |
+| 4 теста контрактов ассетов | `tests/assets.rs` | обязательные файлы exist/non-empty, magic `DLHM`/`DLWD`, заголовки гридов |
 
 **Требует покрытия (приоритет):**
 1. `OccupancyGrid`: отсутствие пересечений зарезервированных участков.

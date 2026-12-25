@@ -17,7 +17,9 @@ use bevy::{
     core_pipeline::tonemapping::Tonemapping,
     input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll},
     light::AtmosphereEnvironmentMapLight,
-    pbr::{AtmosphereSettings, ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel},
+    pbr::{
+        AtmosphereSettings, ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel,
+    },
     post_process::bloom::Bloom,
     prelude::*,
 };
@@ -71,11 +73,7 @@ impl Plugin for CameraPlugin {
     }
 }
 
-fn setup_camera(
-    mut commands: Commands,
-    opts: Res<DevOptions>,
-    state: Res<State<GameState>>,
-) {
+fn setup_camera(mut commands: Commands, opts: Res<DevOptions>, state: Res<State<GameState>>) {
     let mut rig = CameraRig::default();
     if let Some(look) = opts.look {
         rig.focus = look;

@@ -30,7 +30,7 @@ use bevy::prelude::*;
 use crate::env::lighting::DayCycle;
 use crate::ui::HudPrefs;
 
-#[derive(Resource, Debug, Clone)]
+#[derive(Resource, Debug, Clone, Default)]
 pub struct DevOptions {
     pub time: Option<f32>,
     pub speed: Option<f32>,
@@ -59,25 +59,6 @@ impl DevOptions {
     }
 }
 
-impl Default for DevOptions {
-    fn default() -> Self {
-        Self {
-            time: None,
-            speed: None,
-            paused: false,
-            cam: None,
-            look: None,
-            fov: None,
-            exit_after: None,
-            bench: false,
-            hide_hud: false,
-            auto_orbit: false,
-            auto_start: false,
-            menu: false,
-        }
-    }
-}
-
 fn parse_vec3(s: &str) -> Option<Vec3> {
     let mut it = s.split(',').map(|p| p.trim().parse::<f32>().ok());
     let x = it.next()??;
@@ -86,9 +67,33 @@ fn parse_vec3(s: &str) -> Option<Vec3> {
     Some(Vec3::new(x, y, z))
 }
 
+/// Result of CLI parsing, kept separate from process exit so it is testable.
+pub enum ParseOutcome {
+    /// Start the app with these options.
+    Run(DevOptions),
+    /// Print to stdout and exit 0 (`--help`).
+    Help(String),
+    /// Print to stderr and exit 2 (deprecated flags, bad usage).
+    Error(String),
+}
+
 pub fn parse_args() -> DevOptions {
-    let mut o = DevOptions::default();
     let args: Vec<String> = std::env::args().skip(1).collect();
+    match parse_args_from(&args) {
+        ParseOutcome::Run(o) => o,
+        ParseOutcome::Help(text) => {
+            println!("{text}");
+            std::process::exit(0);
+        }
+        ParseOutcome::Error(msg) => {
+            eprintln!("{msg}");
+            std::process::exit(2);
+        }
+    }
+}
+
+pub fn parse_args_from(args: &[String]) -> ParseOutcome {
+    let mut o = DevOptions::default();
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -97,7 +102,6 @@ pub fn parse_args() -> DevOptions {
                 *i += 1;
                 Some(args[*i].clone())
             } else {
-                eprintln!("rustworld: missing value for {a}");
                 None
             }
         };
@@ -106,15 +110,15 @@ pub fn parse_args() -> DevOptions {
                 // Deprecated: the Bevy 0.20.1 screenshot readback hangs in this
                 // application, so fail fast instead of silently doing nothing.
                 let _ = next_val(&mut i);
-                eprintln!(
+                return ParseOutcome::Error(
                     "rustworld: --screenshot is deprecated and does not work with Bevy 0.20.1\n\
                      (the screenshot readback hangs: wgpu 30 map_async callback never completes).\n\
                      Use the X11 capture instead:\n\
                      \x20 1. start the game in the background with your other flags\n\
                      \x20 2. xwd -id <window_id> -out shot.xwd   (window id: wmctrl -l)\n\
                      \x20 3. ffmpeg -i shot.xwd shot.png"
+                        .to_string(),
                 );
-                std::process::exit(2);
             }
             "--frames" => {
                 // Accepted for CLI compatibility; only meant for --screenshot.
@@ -137,12 +141,12 @@ pub fn parse_args() -> DevOptions {
                 continue;
             }
             "--help" | "-h" => {
-                println!(
+                return ParseOutcome::Help(
                     "RustWorld flags: --time <h> --speed <h/s> --paused --cam x,y,z --look x,y,z --fov <deg>\n\
                      --exit-after <s> --bench --hide-hud --auto-orbit --menu\n\
                      (--screenshot is deprecated: see README.md, section 'Скриншоты')"
+                        .to_string(),
                 );
-                std::process::exit(0);
             }
             other => {
                 eprintln!("rustworld: unknown argument {other}");
@@ -160,7 +164,7 @@ pub fn parse_args() -> DevOptions {
     if o.time.is_some() && o.speed.is_none() {
         o.speed = Some(0.0);
     }
-    o
+    ParseOutcome::Run(o)
 }
 
 pub struct DevPlugin;
@@ -230,5 +234,70 @@ fn dev_bench(time: Res<Time>, opts: Res<DevOptions>, mut acc: Local<(f32, u32, f
         acc.0 = 0.0;
         acc.1 = 0;
         let _ = acc.2;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn screenshot_flag_fails_fast_with_deprecation() {
+        // Regression guard: --screenshot must never hang or silently no-op.
+        let result = parse_args_from(&args(&["--screenshot", "/tmp/x.png"]));
+        match result {
+            ParseOutcome::Error(msg) => assert!(msg.contains("deprecated"), "unexpected: {msg}"),
+            _ => panic!("--screenshot must return ParseOutcome::Error"),
+        }
+    }
+
+    #[test]
+    fn help_returns_help_outcome() {
+        assert!(matches!(
+            parse_args_from(&args(&["--help"])),
+            ParseOutcome::Help(_)
+        ));
+    }
+
+    #[test]
+    fn time_flag_freezes_clock_unless_speed_given() {
+        let ParseOutcome::Run(o) = parse_args_from(&args(&["--time", "13"])) else {
+            panic!("expected Run");
+        };
+        assert_eq!(o.time, Some(13.0));
+        assert_eq!(o.speed, Some(0.0), "--time alone must freeze the clock");
+        assert!(o.auto_start, "any flag starts directly in Playing");
+    }
+
+    #[test]
+    fn explicit_speed_overrides_freeze() {
+        let ParseOutcome::Run(o) = parse_args_from(&args(&["--time", "20", "--speed", "0.5"]))
+        else {
+            panic!("expected Run");
+        };
+        assert_eq!(o.speed, Some(0.5));
+    }
+
+    #[test]
+    fn camera_flags_parse_vec3() {
+        let ParseOutcome::Run(o) = parse_args_from(&args(&["--cam", "1,2,3", "--look", "4,5,6"]))
+        else {
+            panic!("expected Run");
+        };
+        assert_eq!(o.cam, Some(Vec3::new(1.0, 2.0, 3.0)));
+        assert_eq!(o.look, Some(Vec3::new(4.0, 5.0, 6.0)));
+    }
+
+    #[test]
+    fn no_flags_means_interactive_menu() {
+        let ParseOutcome::Run(o) = parse_args_from(&args(&[])) else {
+            panic!("expected Run");
+        };
+        assert!(!o.auto_start, "no flags must keep the main menu");
+        assert!(!o.starts_in_playing());
     }
 }

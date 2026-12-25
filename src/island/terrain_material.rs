@@ -15,7 +15,8 @@ use bevy::{
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
     render::render_resource::{
-        AsBindGroup, Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
+        AsBindGroup, Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor,
+        TextureViewDimension,
     },
     shader::ShaderRef,
 };
@@ -45,10 +46,19 @@ impl MaterialExtension for TerrainExtension {
 }
 
 /// Texture sets in layer order, folders under assets/textures/.
-const LAYERS: [&str; 5] = ["leafy_grass", "dirt_floor", "aerial_rocks_02", "coast_sand_01", "snow_02"];
+const LAYERS: [&str; 5] = [
+    "leafy_grass",
+    "dirt_floor",
+    "aerial_rocks_02",
+    "coast_sand_01",
+    "snow_02",
+];
 
 /// Loads the layer textures and returns the terrain material.
-pub fn create(images: &mut Assets<Image>, materials: &mut Assets<TerrainMaterial>) -> Handle<TerrainMaterial> {
+pub fn create(
+    images: &mut Assets<Image>,
+    materials: &mut Assets<TerrainMaterial>,
+) -> Handle<TerrainMaterial> {
     let started = std::time::Instant::now();
     // Albedo carries most of what the eye sees, so it keeps the full 2K; normals and
     // AO/roughness are fine at 1K and that saves video memory.
@@ -91,7 +101,10 @@ fn build_texture(sets: &[&str], map: &str, size: u32, srgb: bool, array: bool) -
     let mut data = Vec::new();
     // Layer-major order: layer 0 mip 0..n, then layer 1, ...
     for layer in sets {
-        let path = assets_dir().join("textures").join(layer).join(format!("{map}.jpg"));
+        let path = assets_dir()
+            .join("textures")
+            .join(layer)
+            .join(format!("{map}.jpg"));
         let img = image::open(&path)
             .unwrap_or_else(|e| panic!("Cannot load {}: {e}", path.display()))
             .to_rgba8();
@@ -109,9 +122,17 @@ fn build_texture(sets: &[&str], map: &str, size: u32, srgb: bool, array: bool) -
         }
     }
 
-    let format = if srgb { TextureFormat::Rgba8UnormSrgb } else { TextureFormat::Rgba8Unorm };
+    let format = if srgb {
+        TextureFormat::Rgba8UnormSrgb
+    } else {
+        TextureFormat::Rgba8Unorm
+    };
     let mut image = Image::new_uninit(
-        Extent3d { width: size, height: size, depth_or_array_layers: sets.len() as u32 },
+        Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: sets.len() as u32,
+        },
         TextureDimension::D2,
         format,
         RenderAssetUsages::RENDER_WORLD,
@@ -168,7 +189,11 @@ pub fn cutout_texture(rel_path: &str, cutoff: f32) -> Image {
         let (mut lo, mut hi) = (0.0f32, 4.0f32);
         for _ in 0..12 {
             let mid = (lo + hi) / 2.0;
-            if alpha_coverage(&level, mid, cutoff) < coverage { lo = mid } else { hi = mid }
+            if alpha_coverage(&level, mid, cutoff) < coverage {
+                lo = mid
+            } else {
+                hi = mid
+            }
         }
         for p in out.pixels_mut() {
             p[3] = (p[3] as f32 * hi).min(255.0) as u8;
@@ -176,7 +201,11 @@ pub fn cutout_texture(rel_path: &str, cutoff: f32) -> Image {
         data.extend_from_slice(out.as_raw());
     }
     let mut image = Image::new_uninit(
-        Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
         TextureDimension::D2,
         TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::RENDER_WORLD,
@@ -243,7 +272,9 @@ fn bleed_colour(img: &mut image::RgbaImage) {
                 if cnt > 0 {
                     let p = img.get_pixel_mut(x, y);
                     for c in 0..3 {
-                        p[c] = (acc[c] / cnt) as u8;
+                        if let Some(avg) = acc[c].checked_div(cnt) {
+                            p[c] = avg as u8;
+                        }
                     }
                     next[i] = true;
                 }

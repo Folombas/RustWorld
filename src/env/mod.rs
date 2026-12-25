@@ -14,7 +14,10 @@ impl Plugin for EnvPlugin {
         app.init_resource::<lighting::DayCycle>()
             // Ambient light now comes from the physical sky (AtmosphereEnvironmentMapLight).
             .insert_resource(GlobalAmbientLight::NONE)
-            .add_systems(Startup, lighting::setup_lights.in_set(SetupSet::Environment))
+            .add_systems(
+                Startup,
+                lighting::setup_lights.in_set(SetupSet::Environment),
+            )
             .add_systems(
                 Update,
                 (

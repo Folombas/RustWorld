@@ -122,7 +122,11 @@ impl WaterSim {
                 let idx = j * n + i;
                 // Flush ultra-thin films to exact zero: long runs of tiny residuals
                 // turn into denormal floats, which make every later step 6-8x slower.
-                let d = if self.depth[idx] < 1e-5 { 0.0 } else { self.depth[idx] };
+                let d = if self.depth[idx] < 1e-5 {
+                    0.0
+                } else {
+                    self.depth[idx]
+                };
                 self.depth[idx] = d;
                 let h = ground[idx] + d;
                 let surface = |o: usize| ground[o] + self.depth[o];
@@ -138,10 +142,26 @@ impl WaterSim {
                         *v *= friction;
                     }
                 }
-                f[0] = if i > 0 { (f[0] * damping + k * (h - surface(idx - 1))).max(0.0) } else { 0.0 };
-                f[1] = if i + 1 < n { (f[1] * damping + k * (h - surface(idx + 1))).max(0.0) } else { 0.0 };
-                f[2] = if j > 0 { (f[2] * damping + k * (h - surface(idx - n))).max(0.0) } else { 0.0 };
-                f[3] = if j + 1 < n { (f[3] * damping + k * (h - surface(idx + n))).max(0.0) } else { 0.0 };
+                f[0] = if i > 0 {
+                    (f[0] * damping + k * (h - surface(idx - 1))).max(0.0)
+                } else {
+                    0.0
+                };
+                f[1] = if i + 1 < n {
+                    (f[1] * damping + k * (h - surface(idx + 1))).max(0.0)
+                } else {
+                    0.0
+                };
+                f[2] = if j > 0 {
+                    (f[2] * damping + k * (h - surface(idx - n))).max(0.0)
+                } else {
+                    0.0
+                };
+                f[3] = if j + 1 < n {
+                    (f[3] * damping + k * (h - surface(idx + n))).max(0.0)
+                } else {
+                    0.0
+                };
                 // Never send away more water than the column holds.
                 let out = (f[0] + f[1] + f[2] + f[3]) * dt;
                 let volume = d * area;
@@ -166,9 +186,17 @@ impl WaterSim {
                 let idx = j * n + i;
                 let f = self.flux[idx];
                 let from_left = if i > 0 { self.flux[idx - 1][1] } else { 0.0 };
-                let from_right = if i + 1 < n { self.flux[idx + 1][0] } else { 0.0 };
+                let from_right = if i + 1 < n {
+                    self.flux[idx + 1][0]
+                } else {
+                    0.0
+                };
                 let from_top = if j > 0 { self.flux[idx - n][3] } else { 0.0 };
-                let from_bottom = if j + 1 < n { self.flux[idx + n][2] } else { 0.0 };
+                let from_bottom = if j + 1 < n {
+                    self.flux[idx + n][2]
+                } else {
+                    0.0
+                };
                 let inflow = from_left + from_right + from_top + from_bottom;
                 let outflow = f[0] + f[1] + f[2] + f[3];
                 let old = self.depth[idx];
@@ -220,8 +248,14 @@ fn parse_springs(text: &str) -> Vec<Spring> {
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .filter_map(|l| {
-            let v: Vec<f32> = l.split_whitespace().filter_map(|t| t.parse().ok()).collect();
-            (v.len() >= 3).then(|| Spring { pos: Vec2::new(v[0], v[1]), flow: v[2] })
+            let v: Vec<f32> = l
+                .split_whitespace()
+                .filter_map(|t| t.parse().ok())
+                .collect();
+            (v.len() >= 3).then(|| Spring {
+                pos: Vec2::new(v[0], v[1]),
+                flow: v[2],
+            })
         })
         .collect()
 }
@@ -289,17 +323,28 @@ pub fn spawn_water(
     let base = (n * n) as u32;
     let (inner, outer) = (base, base + 4);
     for k in 0..4u32 {
-        let (i0, i1, o0, o1) = (inner + k, inner + (k + 1) % 4, outer + k, outer + (k + 1) % 4);
+        let (i0, i1, o0, o1) = (
+            inner + k,
+            inner + (k + 1) % 4,
+            outer + k,
+            outer + (k + 1) % 4,
+        );
         indices.extend_from_slice(&[i0, o0, o1, i0, o1, i1]);
     }
 
     let vertex_count = n * n + RING_VERTS;
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32; 3]; vertex_count])
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0f32, 1.0, 0.0]; vertex_count])
-        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0f32; 2]; vertex_count])
-        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, vec![[0.0f32; 2]; vertex_count])
-        .with_inserted_indices(Indices::U32(indices));
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32; 3]; vertex_count])
+    .with_inserted_attribute(
+        Mesh::ATTRIBUTE_NORMAL,
+        vec![[0.0f32, 1.0, 0.0]; vertex_count],
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0f32; 2]; vertex_count])
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, vec![[0.0f32; 2]; vertex_count])
+    .with_inserted_indices(Indices::U32(indices));
     write_surface(&mut mesh, &sim, &hm);
     fix_ring_winding(&mut mesh);
 
@@ -337,7 +382,7 @@ fn fix_ring_winding(mesh: &mut Mesh) {
     };
     if let Some(Indices::U32(idx)) = mesh.indices_mut() {
         let start = idx.len() - 24;
-        for tri in idx[start..].chunks_exact_mut(3) {
+        for tri in idx[start..].as_chunks_mut::<3>().0 {
             let p = |k: u32| Vec3::from(positions[k as usize]);
             let n = (p(tri[1]) - p(tri[0])).cross(p(tri[2]) - p(tri[0]));
             if n.y < 0.0 {
@@ -382,10 +427,16 @@ fn write_surface(mesh: &mut Mesh, sim: &WaterSim, hm: &Heightmap) {
         let idx = j * n + i;
         let d = sim.depth[idx];
         // Dry points sink under the ground so the surface fades out along the shore.
-        if d > 0.01 { hm.height[idx] + d - CITY_ELEV } else { hm.height[idx] - 0.4 - CITY_ELEV }
+        if d > 0.01 {
+            hm.height[idx] + d - CITY_ELEV
+        } else {
+            hm.height[idx] - 0.4 - CITY_ELEV
+        }
     };
 
-    if let Some(VertexAttributeValues::Float32x3(pos)) = mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION) {
+    if let Some(VertexAttributeValues::Float32x3(pos)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
+    {
         for j in 0..n {
             for i in 0..n {
                 let p = vertex_pos(i, j);
@@ -395,18 +446,31 @@ fn write_surface(mesh: &mut Mesh, sim: &WaterSim, hm: &Heightmap) {
         // The sea reaches the horizon (the camera sees up to 20 km).
         let far = 20_000.0;
         let ring = [
-            [-HALF, -HALF], [HALF, -HALF], [HALF, HALF], [-HALF, HALF],
-            [-far, -far], [far, -far], [far, far], [-far, far],
+            [-HALF, -HALF],
+            [HALF, -HALF],
+            [HALF, HALF],
+            [-HALF, HALF],
+            [-far, -far],
+            [far, -far],
+            [far, far],
+            [-far, far],
         ];
         for (k, c) in ring.iter().enumerate() {
             pos[n * n + k] = [c[0], WATER_LEVEL - CITY_ELEV, c[1]];
         }
     }
-    if let Some(VertexAttributeValues::Float32x3(nrm)) = mesh.attribute_mut(Mesh::ATTRIBUTE_NORMAL) {
+    if let Some(VertexAttributeValues::Float32x3(nrm)) = mesh.attribute_mut(Mesh::ATTRIBUTE_NORMAL)
+    {
         for j in 0..n {
             for i in 0..n {
-                let (l, r) = (surface(i.saturating_sub(1), j), surface((i + 1).min(n - 1), j));
-                let (t, b) = (surface(i, j.saturating_sub(1)), surface(i, (j + 1).min(n - 1)));
+                let (l, r) = (
+                    surface(i.saturating_sub(1), j),
+                    surface((i + 1).min(n - 1), j),
+                );
+                let (t, b) = (
+                    surface(i, j.saturating_sub(1)),
+                    surface(i, (j + 1).min(n - 1)),
+                );
                 let v = Vec3::new(l - r, 2.0 * CELL, t - b).normalize();
                 nrm[j * n + i] = v.to_array();
             }
@@ -464,5 +528,45 @@ mod tests {
         assert_eq!(springs[0].flow, 3.5);
         assert_eq!(springs[1].pos, Vec2::new(7.0, 8.0));
         assert_eq!(springs[1].flow, 9.0);
+    }
+
+    /// The simulation is a pure function of its state: identical inputs must
+    /// produce bit-identical results, and the state must stay finite.
+    #[test]
+    fn simulation_is_deterministic_and_finite() {
+        let n = SIDE * SIDE;
+        let ground = vec![10.0f32; n]; // flat synthetic terrain
+        let make = || WaterSim {
+            depth: vec![0.0; n],
+            flux: vec![[0.0; 4]; n],
+            velocity: vec![Vec2::ZERO; n],
+            springs: vec![Spring {
+                pos: Vec2::new(0.0, 0.0),
+                flow: 5.0,
+            }],
+            accumulator: 0.0,
+            changed: false,
+        };
+        let (mut a, mut b) = (make(), make());
+        for _ in 0..120 {
+            a.step(STEP, &ground);
+            b.step(STEP, &ground);
+        }
+        assert_eq!(
+            a.depth, b.depth,
+            "identical inputs must give identical depth"
+        );
+        assert_eq!(
+            a.velocity, b.velocity,
+            "identical inputs must give identical velocity"
+        );
+        assert!(
+            a.depth.iter().all(|d| d.is_finite()),
+            "depth must stay finite"
+        );
+        assert!(
+            a.velocity.iter().all(|v| v.is_finite()),
+            "velocity must stay finite"
+        );
     }
 }

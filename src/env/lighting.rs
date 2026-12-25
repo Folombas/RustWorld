@@ -310,3 +310,44 @@ mod tests {
         assert!((smoothstep(0.0, 1.0, 0.5) - 0.5).abs() < 1e-6);
     }
 }
+
+#[cfg(test)]
+mod robustness_tests {
+    use super::*;
+
+    /// The sun arc must stay finite and bounded across the whole day:
+    /// no NaN/Inf, no elevation beyond the configured maximum.
+    #[test]
+    fn sun_elevation_is_finite_and_bounded_all_day() {
+        let mut h = 0.0f32;
+        while h < 24.0 {
+            let e = sun_elevation_deg(h);
+            assert!(e.is_finite(), "NaN/Inf at hour {h}");
+            assert!(
+                e.abs() <= MAX_SUN_ELEVATION_DEG + 1e-3,
+                "elevation {e} out of bounds at hour {h}"
+            );
+            h += 0.01;
+        }
+    }
+
+    /// Day/night factors must stay inside [0, 1] — they drive light intensities
+    /// and emissive gains, so an out-of-range value would blow out the image.
+    #[test]
+    fn day_factors_stay_in_unit_range() {
+        let mut h = 0.0f32;
+        while h < 24.0 {
+            let elev = sun_elevation_deg(h);
+            let sun = smoothstep(-3.0, 2.0, elev);
+            let lamp = 1.0 - smoothstep(-2.0, 4.0, elev);
+            let win = 1.0 - smoothstep(-5.0, 2.5, elev);
+            for (name, v) in [("sun", sun), ("lamp", lamp), ("window", win)] {
+                assert!(
+                    (0.0..=1.0).contains(&v),
+                    "{name} factor {v} out of [0,1] at hour {h}"
+                );
+            }
+            h += 0.05;
+        }
+    }
+}

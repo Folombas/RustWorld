@@ -14,8 +14,8 @@ use bevy::{
 };
 
 use crate::config::SetupSet;
-use crate::island::terrain::assets_dir;
 use crate::island::CityRoot;
+use crate::island::terrain::assets_dir;
 use crate::plan::{CityPlan, RoadKind};
 use crate::util::rng::Rng;
 
@@ -31,7 +31,9 @@ impl Plugin for VehiclesPlugin {
 /// Body styles as exported by the donor's Blender script.
 const KINDS: [&str; 3] = ["classic", "wedge", "modern"];
 /// Paint columns of the palette's first row.
-const PAINTS: [&str; 8] = ["white", "beige", "silver", "cherry", "blue", "green", "black", "sky"];
+const PAINTS: [&str; 8] = [
+    "white", "beige", "silver", "cherry", "blue", "green", "black", "sky",
+];
 const PAINT_WEIGHTS: [f32; 8] = [3.0, 1.5, 3.0, 1.2, 1.0, 1.0, 1.5, 0.6];
 
 struct KindAssets {
@@ -168,8 +170,7 @@ fn spawn_parked_cars(
                         Name::new(format!("ParkedCar_{}", KINDS[kind])),
                         ParkedCar { paint },
                         WorldAssetRoot(assets.kinds[kind].scene.clone()),
-                        Transform::from_xyz(x, 0.04, z)
-                            .with_rotation(Quat::from_rotation_y(yaw)),
+                        Transform::from_xyz(x, 0.04, z).with_rotation(Quat::from_rotation_y(yaw)),
                         Visibility::default(),
                         ChildOf(root.0),
                     ))
