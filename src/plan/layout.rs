@@ -2096,3 +2096,46 @@ fn build_sidewalks(roads: &[RoadSpec]) -> Vec<Rect> {
     }
     out
 }
+
+// ---------------------------------------------------------------------------
+// Tests: the plan must be deterministic and contain all city zones
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Key architecture invariant: one seed => byte-identical city plan.
+    /// Without this test, regressions in the generator go unnoticed.
+    #[test]
+    fn plan_is_deterministic_for_same_seed() {
+        let a = build_city_plan();
+        let b = build_city_plan();
+        assert_eq!(a, b, "CityPlan must be identical for the same DEFAULT_SEED");
+    }
+
+    /// The plan must contain all three city zones and their key objects.
+    #[test]
+    fn plan_contains_all_zones() {
+        let plan = build_city_plan();
+        assert!(!plan.roads.is_empty(), "road network missing");
+        assert!(!plan.buildings.is_empty(), "buildings missing");
+
+        let has = |style: BuildingStyle| plan.buildings.iter().any(|b| b.style == style);
+        // Rich center.
+        assert!(has(BuildingStyle::Manor), "mayor's manor missing");
+        assert!(has(BuildingStyle::Tower), "business towers missing");
+        assert!(has(BuildingStyle::Mall), "shopping centre missing");
+        assert!(!plan.fountains.is_empty(), "fountains missing");
+        assert!(!plan.statues.is_empty(), "statues missing");
+        // Industrial outskirts live in island/industry.rs (world space),
+        // not in the plan; the plan only covers the city plateau.
+        // Slum district.
+        assert!(has(BuildingStyle::PanelBlock), "panel blocks missing");
+        assert!(!plan.junk.is_empty(), "slum junk missing");
+        assert!(
+            plan.roads.iter().any(|r| r.kind == RoadKind::Dirt),
+            "slum dirt lanes missing"
+        );
+    }
+}

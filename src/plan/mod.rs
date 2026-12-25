@@ -78,7 +78,7 @@ pub enum RoadKind {
     Dirt,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RoadSpec {
     /// Centre line of the road (axis aligned).
     pub a: Vec2,
@@ -111,7 +111,7 @@ impl RoadSpec {
 }
 
 /// Curved pedestrian path rendered as a flat ribbon.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PathSpec {
     pub points: Vec<Vec2>,
     pub width: f32,
@@ -127,7 +127,7 @@ pub enum PlazaKind {
     Park,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum PlazaSpec {
     Rect {
         rect: Rect,
@@ -146,7 +146,7 @@ pub enum BridgeKind {
     Modern,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct BridgeSpec {
     pub x: f32,
     pub z0: f32,
@@ -226,7 +226,7 @@ pub enum BuildingStyle {
     Mall,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct BuildingSpec {
     /// World-space XZ centre of the footprint.
     pub pos: Vec2,
@@ -280,7 +280,7 @@ impl LampKind {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct LampSpec {
     pub pos: Vec2,
     pub kind: LampKind,
@@ -288,14 +288,14 @@ pub struct LampSpec {
     pub casts_light: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct BenchSpec {
     pub pos: Vec2,
     /// Yaw so that the local +Z (the direction a seated person faces) points along it.
     pub yaw: f32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FountainSpec {
     pub pos: Vec2,
     /// Outer radius of the stone basin.
@@ -345,7 +345,7 @@ pub enum TreeKind {
     Bush,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct TreeSpec {
     pub pos: Vec2,
     pub kind: TreeKind,
@@ -353,14 +353,14 @@ pub struct TreeSpec {
     pub variant: u8,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FenceSegment {
     pub a: Vec2,
     pub b: Vec2,
     pub color: Color,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct HedgeSpec {
     pub a: Vec2,
     pub b: Vec2,
@@ -369,14 +369,14 @@ pub struct HedgeSpec {
     pub color: Color,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RotundaSpec {
     pub pos: Vec2,
     pub radius: f32,
 }
 
 /// Formal raised lawn parterre (used on paved squares).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct LawnBedSpec {
     pub rect: Rect,
 }
@@ -393,7 +393,7 @@ pub enum StatueKind {
     Figure,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StatueSpec {
     pub pos: Vec2,
     /// Yaw of the figure (radians around Y).
@@ -411,7 +411,7 @@ pub enum JunkKind {
     Dump,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct JunkSpec {
     pub pos: Vec2,
     pub yaw: f32,
@@ -419,7 +419,7 @@ pub struct JunkSpec {
     pub seed: u32,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlanStats {
     pub buildings: usize,
     pub historic: usize,
@@ -466,7 +466,7 @@ impl PlanStats {
 }
 
 /// The complete city plan.
-#[derive(Resource, Debug, Default)]
+#[derive(Resource, Debug, Default, PartialEq)]
 pub struct CityPlan {
     pub roads: Vec<RoadSpec>,
     /// Trimmed, raised sidewalk pieces (generated from the road network).

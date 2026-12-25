@@ -30,7 +30,7 @@ RustWorld — процедурный 3D-город на острове (Rust + B
 
 ```bash
 cargo check          # сборка без ошибок и предупреждений
-cargo test           # 6 unit-тестов (рельеф, свет, вода)
+cargo test           # 8 unit-тестов (рельеф, свет, вода, детерминизм плана)
 env -u LD_LIBRARY_PATH cargo run            # игра (см. примечание ниже)
 env -u LD_LIBRARY_PATH cargo run -- --bench --exit-after 10   # замер FPS
 ```
@@ -89,20 +89,24 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
 
 ## Отчёты сессий
 
-### Сессия Mistral Vibe, 2026-12-25 (исправления по спецификации: шаги 1–2)
+### Сессия Mistral Vibe, 2026-12-25 (исправления по спецификации: шаги 1–3)
 
 - **Шаг 1 — мёртвый код удалён** (коммит `eb265ac`): `src/env/sky.rs` +
   `assets/shaders/sky.wgsl` (модуль не был объявлен, не использовался).
-- **Шаг 2 — `--screenshot` депрекейтед** (этот коммит): исчерпывающая бисекция
-  показала, что readback Bevy Screenshot API в приложении зависает на
+- **Шаг 2 — `--screenshot` депрекейтед** (коммит `76ac08e`): исчерпывающая
+  бисекция показала, что readback Bevy Screenshot API в приложении зависает на
   `map_async` (extract/prepare/task выполняются, callback не вызывается);
   не помогли: TAA/post-processing, перкадровые системы воды/дыма, явный
   `device.poll()`, ранний запрос. Минимальный пример со скриншотом работает —
   проблема специфична для приложения. Флаг теперь падает с сообщением и
   инструкцией `xwd`+`ffmpeg` вместо зависания на 241 кадр с ложным «saved».
-- Документация обновлена (README «Скриншоты», SPECIFICATION §8/§11,
+- **Шаг 3 — тест детерминизма плана** (этот коммит): `PartialEq` у всех spec-типов
+  и `CityPlan`; тесты `plan_is_deterministic_for_same_seed` и
+  `plan_contains_all_zones` в `plan/layout.rs`. Теперь 8/8 тестов зелёные.
+- Документация обновлена (README «Скриншоты», SPECIFICATION §7/§9/§11,
   ARCHITECTURE §6).
-- **Осталось (шаг 4 из плана)**: тест детерминизма `build_city_plan()`.
+- **Осталось из списка рисков**: физика/коллизии и сохранение (Этапы 2–4 roadmap),
+  LICENSE для опенсорс-репозитория.
 
 ### Сессия Mistral Vibe, 2026-12-25 (техническая документация)
 
