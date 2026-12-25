@@ -220,6 +220,10 @@ pub enum BuildingStyle {
     Tower,
     /// Suburban cottage with garden.
     Cottage,
+    /// Dense panel apartment block («муравейник»): drab walls, balcony rows.
+    PanelBlock,
+    /// Shopping centre / boutique row: glass front and a lit sign band.
+    Mall,
 }
 
 #[derive(Clone, Debug)]
@@ -377,12 +381,52 @@ pub struct LawnBedSpec {
     pub rect: Rect,
 }
 
+// ---------------------------------------------------------------------------
+// Statues and slum junk (decorate parks / dense residential outskirts)
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatueKind {
+    /// Tapered obelisk with a sphere on top.
+    Obelisk,
+    /// Abstract humanoid figure on a pedestal.
+    Figure,
+}
+
+#[derive(Clone, Debug)]
+pub struct StatueSpec {
+    pub pos: Vec2,
+    /// Yaw of the figure (radians around Y).
+    pub yaw: f32,
+    pub kind: StatueKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JunkKind {
+    /// Rusty metal garage.
+    Garage,
+    /// Trash container / dumpster.
+    Dumpster,
+    /// Garbage heap.
+    Dump,
+}
+
+#[derive(Clone, Debug)]
+pub struct JunkSpec {
+    pub pos: Vec2,
+    pub yaw: f32,
+    pub kind: JunkKind,
+    pub seed: u32,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct PlanStats {
     pub buildings: usize,
     pub historic: usize,
     pub towers: usize,
     pub cottages: usize,
+    pub panel_blocks: usize,
+    pub malls: usize,
     pub trees: usize,
     pub lamps: usize,
     pub lit_lamps: usize,
@@ -392,16 +436,20 @@ pub struct PlanStats {
     pub fences: usize,
     pub roads: usize,
     pub sidewalk_pieces: usize,
+    pub statues: usize,
+    pub junk: usize,
 }
 
 impl PlanStats {
     pub fn report(&self) -> String {
         format!(
-            "buildings={} (historic={}, towers={}, cottages={}) trees={} lamps={} (lit={}) benches={} beds={} fountains={} fences={} roads={} sidewalk_pieces={}",
+            "buildings={} (historic={}, towers={}, cottages={}, panels={}, malls={}) trees={} lamps={} (lit={}) benches={} beds={} fountains={} fences={} roads={} sidewalk_pieces={} statues={} junk={}",
             self.buildings,
             self.historic,
             self.towers,
             self.cottages,
+            self.panel_blocks,
+            self.malls,
             self.trees,
             self.lamps,
             self.lit_lamps,
@@ -410,7 +458,9 @@ impl PlanStats {
             self.fountains,
             self.fences,
             self.roads,
-            self.sidewalk_pieces
+            self.sidewalk_pieces,
+            self.statues,
+            self.junk,
         )
     }
 }
@@ -434,6 +484,8 @@ pub struct CityPlan {
     pub hedges: Vec<HedgeSpec>,
     pub rotundas: Vec<RotundaSpec>,
     pub lawn_beds: Vec<LawnBedSpec>,
+    pub statues: Vec<StatueSpec>,
+    pub junk: Vec<JunkSpec>,
     pub stats: PlanStats,
 }
 

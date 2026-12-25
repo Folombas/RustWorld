@@ -106,6 +106,16 @@ pub fn spawn_props(
         add_flower_bed(&mut matte, bed, i);
     }
 
+    // ---- Statues ------------------------------------------------------------------
+    for statue in &plan.statues {
+        add_statue(&mut matte, statue);
+    }
+
+    // ---- Slum junk: rusty garages, dumpsters, garbage heaps -------------------------
+    for junk in &plan.junk {
+        add_junk(&mut matte, junk);
+    }
+
     // ---- Spawn merged meshes -----------------------------------------------------
     spawn_mesh(
         &mut commands,
@@ -1141,4 +1151,132 @@ fn add_flower(
 #[allow(dead_code)]
 fn _copper_tint(c: Color) -> Color {
     mix(c, hex(0x000000), 0.1)
+}
+
+// ---------------------------------------------------------------------------
+// Statues (parks, square, retail plaza)
+// ---------------------------------------------------------------------------
+
+/// Park statue: stone pedestal + obelisk or abstract bronze figure.
+fn add_statue(b: &mut MeshBuilder, s: &StatueSpec) {
+    let stone = hex(0xb9b2a2);
+    let bronze = hex(0x4a5a4e);
+    let mut proto = MeshBuilder::new();
+    // Pedestal.
+    proto.add_box(Vec3::new(0.0, 0.7, 0.0), Vec3::new(1.9, 1.4, 1.9), stone);
+    proto.add_box(
+        Vec3::new(0.0, 1.45, 0.0),
+        Vec3::new(2.2, 0.14, 2.2),
+        shade(stone, 0.9),
+    );
+    match s.kind {
+        StatueKind::Obelisk => {
+            // Square tapered shaft + sphere on top.
+            proto.add_frustum(Vec3::new(0.0, 1.5, 0.0), 0.55, 0.26, 4.6, 4, bronze, true);
+            proto.add_blob(
+                Vec3::new(0.0, 6.35, 0.0),
+                Vec3::splat(0.42),
+                7,
+                bronze,
+                shade(bronze, 1.3),
+                6,
+                8,
+                0.05,
+            );
+        }
+        StatueKind::Figure => {
+            // Abstract humanoid: tapered body, outstretched arms, head.
+            proto.add_frustum(Vec3::new(0.0, 1.5, 0.0), 0.42, 0.3, 2.6, 6, bronze, true);
+            proto.add_box(Vec3::new(0.0, 4.3, 0.0), Vec3::new(1.6, 0.26, 0.3), bronze);
+            proto.add_blob(
+                Vec3::new(0.0, 4.85, 0.0),
+                Vec3::splat(0.34),
+                11,
+                bronze,
+                shade(bronze, 1.3),
+                6,
+                8,
+                0.05,
+            );
+        }
+    }
+    let m = Mat4::from_rotation_translation(
+        Quat::from_rotation_y(s.yaw),
+        Vec3::new(s.pos.x, 0.0, s.pos.y),
+    );
+    b.append_transformed(&proto, m);
+}
+
+// ---------------------------------------------------------------------------
+// Slum junk (rusty garages, dumpsters, garbage heaps)
+// ---------------------------------------------------------------------------
+
+fn add_junk(b: &mut MeshBuilder, j: &JunkSpec) {
+    let mut rng = Rng::new((j.seed as u64) ^ 0xD00D_5EED);
+    let mut proto = MeshBuilder::new();
+    match j.kind {
+        JunkKind::Garage => {
+            let rust = hex(*rng.pick(&[0x8a4a2e, 0x6e3f28, 0x7d5238, 0x5c4a3a]));
+            proto.add_box(Vec3::new(0.0, 1.2, 0.0), Vec3::new(4.0, 2.4, 5.5), rust);
+            proto.add_box(
+                Vec3::new(0.0, 2.5, 0.0),
+                Vec3::new(4.3, 0.2, 5.8),
+                shade(rust, 0.8),
+            );
+            // Door on the front (+Z) and rust patches.
+            proto.add_box(
+                Vec3::new(0.0, 1.0, 2.78),
+                Vec3::new(3.0, 2.0, 0.08),
+                shade(rust, 0.65),
+            );
+            for _ in 0..3 {
+                proto.add_box(
+                    Vec3::new(rng.range(-1.6, 1.6), rng.range(0.4, 2.0), 2.76),
+                    Vec3::new(rng.range(0.4, 1.0), rng.range(0.3, 0.8), 0.06),
+                    shade(rust, rng.range(0.5, 0.75)),
+                );
+            }
+        }
+        JunkKind::Dumpster => {
+            let c = hex(*rng.pick(&[0x3a5a3a, 0x2f4a5a, 0x4a4a3a]));
+            proto.add_box(Vec3::new(0.0, 0.65, 0.0), Vec3::new(2.0, 1.3, 1.2), c);
+            proto.add_box(
+                Vec3::new(0.0, 1.38, -0.1),
+                Vec3::new(2.1, 0.12, 1.3),
+                shade(c, 0.8),
+            );
+            for sx in [-0.7f32, 0.7] {
+                proto.add_cylinder(Vec3::new(sx, 0.0, 0.45), 0.12, 0.24, 6, hex(0x222222));
+            }
+        }
+        JunkKind::Dump => {
+            // Garbage heap: dark blobs + scattered boxes.
+            let n = rng.range_i32(3, 5);
+            for i in 0..n {
+                let r = rng.range(0.7, 1.5);
+                proto.add_blob(
+                    Vec3::new(rng.range(-1.2, 1.2), r * 0.5, rng.range(-1.2, 1.2)),
+                    Vec3::new(r, r * 0.7, r),
+                    (j.seed.wrapping_add(i as u32)).wrapping_mul(97),
+                    hex(0x2e2a26),
+                    hex(0x4a423a),
+                    5,
+                    6,
+                    0.35,
+                );
+            }
+            for _ in 0..4 {
+                proto.add_box(
+                    Vec3::new(rng.range(-1.8, 1.8), 0.15, rng.range(-1.8, 1.8)),
+                    Vec3::new(rng.range(0.3, 0.7), 0.3, rng.range(0.3, 0.7)),
+                    hex(*rng.pick(&[0x5a5048, 0x6a5a48, 0x4a4a44])),
+                );
+            }
+        }
+    }
+    let m = Mat4::from_rotation_translation(
+        Quat::from_rotation_y(j.yaw),
+        Vec3::new(j.pos.x, 0.0, j.pos.y),
+    );
+    b.append_transformed(&proto, m);
 }

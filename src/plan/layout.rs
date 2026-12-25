@@ -8,13 +8,14 @@
 
 use bevy::math::Rect;
 use bevy::prelude::*;
-use std::f32::consts::TAU;
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 use super::occupancy::Occupancy;
 use super::*;
 use crate::config::*;
 use crate::util::color::hex;
 use crate::util::color::palette::*;
+use crate::util::color::shade;
 use crate::util::rng::Rng;
 
 // ---------------------------------------------------------------------------
@@ -119,6 +120,12 @@ impl PlanBuilder {
         self.phase_historic_blocks();
         self.phase_business_blocks();
         self.phase_suburb();
+        // District phases: dense residential outskirts and retail quarter.
+        // They must run before street furniture (lamps along new roads) and
+        // before tree scattering (so greenery stays out of the built blocks).
+        self.phase_slums();
+        self.phase_retail();
+        self.phase_statues();
         self.phase_street_furniture();
         self.phase_lawn_surroundings();
         self.phase_scatter_trees();
@@ -281,6 +288,22 @@ impl PlanBuilder {
     fn add_rotunda(&mut self, pos: Vec2, radius: f32) {
         self.occ.reserve_circle(pos, radius + 1.4);
         self.plan.rotundas.push(RotundaSpec { pos, radius });
+    }
+
+    fn add_statue(&mut self, pos: Vec2, yaw: f32, kind: StatueKind) {
+        self.occ.reserve_circle(pos, 1.6);
+        self.plan.statues.push(StatueSpec { pos, yaw, kind });
+    }
+
+    fn add_junk(&mut self, pos: Vec2, yaw: f32, kind: JunkKind) {
+        let r = match kind {
+            JunkKind::Garage => 4.5,
+            JunkKind::Dumpster => 1.6,
+            JunkKind::Dump => 3.0,
+        };
+        self.occ.reserve_circle(pos, r);
+        let seed = self.rng.range_i32(1, i32::MAX) as u32;
+        self.plan.junk.push(JunkSpec { pos, yaw, kind, seed });
     }
 
     /// True if `p` lies inside another road's band (or a bridge), used to keep
@@ -1461,6 +1484,232 @@ impl PlanBuilder {
     }
 
     // -----------------------------------------------------------------------
+    // Phase: slum district («муравейники») — dense panel blocks on the south strip
+    // -----------------------------------------------------------------------
+
+    fn phase_slums(&mut self) {
+        // Bad dirt lanes of the dense residential outskirts (south strip of the plateau).
+        const SLUM_X0: f32 = -164.0;
+        const SLUM_X1: f32 = 114.0;
+        // Segments between the north-south alleys (alleys at x = -105, -35, 35, 95).
+        const SEGMENTS: &[(f32, f32)] = &[
+            (SLUM_X0, -110.0),
+            (-100.0, -40.0),
+            (-30.0, 30.0),
+            (40.0, 90.0),
+            (100.0, SLUM_X1),
+        ];
+        self.add_road(SLUM_X0, 170.0, SLUM_X1, 170.0, 7.0, RoadKind::Dirt, 0.0);
+        self.add_road(SLUM_X0, 225.0, SLUM_X1, 225.0, 6.0, RoadKind::Dirt, 0.0);
+        for cx in [-105.0f32, -35.0, 35.0, 95.0] {
+            self.add_road(cx, 143.0, cx, 245.0, 6.0, RoadKind::Dirt, 0.0);
+        }
+
+        // Drab palette: dirty greys, beige, faded panels.
+        const WALLS: [u32; 8] = [
+            0x9a978e, 0xa8a294, 0x8f8d86, 0xb0a898, 0x97938a, 0xa39c8e, 0x8a8780, 0xb5ad9c,
+        ];
+        const ROOFS: [u32; 4] = [0x4a4a48, 0x55524c, 0x3f3f3d, 0x5c5850];
+
+        // Four rows of tall panel blocks facing the lanes (footprint centres).
+        let rows: [(f32, Facing); 4] = [
+            (159.0, Facing::South), // north of lane z=170
+            (181.0, Facing::North), // south of lane z=170
+            (214.5, Facing::South), // north of lane z=225
+            (235.5, Facing::North), // south of lane z=225
+        ];
+        for (z, facing) in rows {
+            for &(sx0, sx1) in SEGMENTS {
+                self.fill_slum_row(z, facing, sx0, sx1, &WALLS, &ROOFS);
+            }
+        }
+
+        // Courtyard junk between the rows and along the north strip:
+        // rusty garages, dumpsters and garbage heaps.
+        for &(sx0, sx1) in SEGMENTS {
+            let mut x = sx0 + 4.0;
+            while x < sx1 - 4.0 {
+                let roll = self.rng.unit();
+                let kind = if roll < 0.45 {
+                    JunkKind::Garage
+                } else if roll < 0.75 {
+                    JunkKind::Dumpster
+                } else {
+                    JunkKind::Dump
+                };
+                // Alternate between the central courtyard and the north strip.
+                let z = if self.rng.chance(0.6) {
+                    self.rng.range(191.0, 205.0)
+                } else {
+                    self.rng.range(145.5, 150.5)
+                };
+                let yaw = self.rng.range(0.0, TAU);
+                self.add_junk(vec2(x, z), yaw, kind);
+                x += self.rng.range(6.0, 11.0);
+            }
+        }
+        // Junk lined along both sides of the north-south alleys.
+        for cx in [-105.0f32, -35.0, 35.0, 95.0] {
+            for side in [-1.0f32, 1.0] {
+                let mut z = 152.0;
+                while z < 240.0 {
+                    let roll = self.rng.unit();
+                    let kind = if roll < 0.5 {
+                        JunkKind::Garage
+                    } else if roll < 0.8 {
+                        JunkKind::Dumpster
+                    } else {
+                        JunkKind::Dump
+                    };
+                    let yaw = if side > 0.0 { FRAC_PI_2 } else { -FRAC_PI_2 };
+                    self.add_junk(vec2(cx + side * 5.2, z), yaw, kind);
+                    z += self.rng.range(13.0, 21.0);
+                }
+            }
+        }
+    }
+
+    /// Fill one row of the slum district with contiguous panel blocks.
+    fn fill_slum_row(
+        &mut self,
+        z: f32,
+        facing: Facing,
+        x0: f32,
+        x1: f32,
+        walls: &[u32],
+        roofs: &[u32],
+    ) {
+        const DEPTH: f32 = 13.0;
+        let mut cursor = x0 + 2.0;
+        let mut guard = 0;
+        while cursor < x1 - 14.0 && guard < 32 {
+            guard += 1;
+            let mut w = self.rng.range(20.0, 32.0);
+            if cursor + w > x1 - 2.0 {
+                w = x1 - 2.0 - cursor;
+            }
+            if w < 15.0 {
+                break;
+            }
+            let floors = self.rng.range_i32(9, 12) as u32;
+            let wall = hex(*self.rng.pick(walls));
+            let roof = hex(*self.rng.pick(roofs));
+            let seed = self.rng.range_i32(1, i32::MAX) as u32;
+            self.add_building(
+                BuildingSpec {
+                    pos: vec2(cursor + w * 0.5, z),
+                    facing,
+                    width: w,
+                    depth: DEPTH,
+                    floors,
+                    style: BuildingStyle::PanelBlock,
+                    wall,
+                    roof,
+                    accent: shade(wall, 0.78),
+                    seed,
+                },
+                0.3,
+            );
+            cursor += w + self.rng.range(2.0, 5.0);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Phase: retail quarter — shopping centre and boutiques (east of business district)
+    // -----------------------------------------------------------------------
+
+    fn phase_retail(&mut self) {
+        // Modern concrete plaza east of Boundary Street.
+        let plaza = rect(192.0, -127.0, 258.0, -60.0);
+        self.add_plaza_rect(plaza, PlazaKind::Concrete);
+
+        // The shopping centre itself, facing the embankment street.
+        self.add_building(
+            BuildingSpec {
+                pos: vec2(225.0, -102.0),
+                facing: Facing::South,
+                width: 56.0,
+                depth: 24.0,
+                floors: 2,
+                style: BuildingStyle::Mall,
+                wall: hex(0xd8d4c8),
+                roof: hex(0x6a6f74),
+                accent: hex(0x2f3a44),
+                seed: 301,
+            },
+            0.5,
+        );
+
+        // Boutique row along the southern edge of the plaza.
+        const SHOP_WALLS: [u32; 6] = [
+            0xe8e2d4, 0xd9cbb4, 0xc9d4d9, 0xe4d2c2, 0xd4d9c9, 0xe0d8c8,
+        ];
+        let mut x = 196.0;
+        let mut i = 0;
+        while x < 252.0 {
+            let w = self.rng.range(9.0, 13.0).min(254.0 - x);
+            if w < 8.0 {
+                break;
+            }
+            // Draw random values before the call: `add_building` borrows self mutably.
+            let floors = if self.rng.chance(0.5) { 2 } else { 1 };
+            let wall = hex(*self.rng.pick(&SHOP_WALLS));
+            let seed = 310 + i;
+            self.add_building(
+                BuildingSpec {
+                    pos: vec2(x + w * 0.5, -68.0),
+                    facing: Facing::South,
+                    width: w,
+                    depth: 10.0,
+                    floors,
+                    style: BuildingStyle::Mall,
+                    wall,
+                    roof: hex(0x5c6166),
+                    accent: hex(0x2f3a44),
+                    seed,
+                },
+                0.4,
+            );
+            x += w + 1.5;
+            i += 1;
+        }
+
+        // Plaza fountain, benches and modern lamps between the mall and the shops.
+        self.add_fountain(vec2(225.0, -81.5), 3.4, 2);
+        for sx in [-1.0f32, 1.0f32] {
+            self.add_bench(vec2(225.0 + sx * 5.4, -81.5), yaw_facing(vec2(-sx, 0.0)));
+            self.add_lamp(vec2(225.0 + sx * 16.0, -81.5), LampKind::Business, true);
+        }
+        for (lx, lz) in [
+            (196.0f32, -124.0f32),
+            (254.0, -124.0),
+            (196.0, -63.0),
+            (254.0, -63.0),
+        ] {
+            self.add_lamp(vec2(lx, lz), LampKind::Business, true);
+        }
+        // Planters along the mall forecourt.
+        for px in [204.0f32, 225.0, 246.0] {
+            self.add_planter(vec2(px, -88.5), 1.6, TreeKind::Poplar, 0.95, 5);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Phase: statues in the square, parks and the retail plaza
+    // -----------------------------------------------------------------------
+
+    fn phase_statues(&mut self) {
+        // Obelisks flanking the central boulevard on the main square.
+        self.add_statue(vec2(-10.0, -84.0), 0.0, StatueKind::Obelisk);
+        self.add_statue(vec2(10.0, -84.0), 0.0, StatueKind::Obelisk);
+        // Figures in the parks, just outside the ring paths.
+        self.add_statue(vec2(-99.0, 105.0), 0.8, StatueKind::Figure);
+        self.add_statue(vec2(167.75, 103.0), 2.4, StatueKind::Figure);
+        // Modern sculpture on the retail plaza.
+        self.add_statue(vec2(198.0, -122.0), 1.2, StatueKind::Figure);
+    }
+
+    // -----------------------------------------------------------------------
     // Phase: street lamps and tree rows along streets
     // -----------------------------------------------------------------------
 
@@ -1740,6 +1989,16 @@ impl PlanBuilder {
                 .iter()
                 .filter(|b| b.style == BuildingStyle::Cottage)
                 .count(),
+            panel_blocks: p
+                .buildings
+                .iter()
+                .filter(|b| b.style == BuildingStyle::PanelBlock)
+                .count(),
+            malls: p
+                .buildings
+                .iter()
+                .filter(|b| b.style == BuildingStyle::Mall)
+                .count(),
             trees: p.trees.len(),
             lamps: p.lamps.len(),
             lit_lamps: p.lamps.iter().filter(|l| l.casts_light).count(),
@@ -1749,6 +2008,8 @@ impl PlanBuilder {
             fences: p.fences.len(),
             roads: p.roads.len(),
             sidewalk_pieces: p.sidewalks.len(),
+            statues: p.statues.len(),
+            junk: p.junk.len(),
         };
     }
 }

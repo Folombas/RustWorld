@@ -200,6 +200,8 @@ fn spawn_building(
         BuildingStyle::Historic => build_historic(&mut m, spec, &mut rng),
         BuildingStyle::Tower => build_tower(&mut m, spec, &mut rng),
         BuildingStyle::Cottage => build_cottage(&mut m, spec, &mut rng),
+        BuildingStyle::PanelBlock => build_panel_block(&mut m, spec, &mut rng),
+        BuildingStyle::Mall => build_mall(&mut m, spec, &mut rng),
     }
 
     let yaw = spec.facing.yaw();
@@ -1843,6 +1845,226 @@ fn build_cottage(m: &mut BuildingMeshes, spec: &BuildingSpec, rng: &mut Rng) {
             0.78,
             0.92,
             Some(white),
+        );
+    }
+}
+
+// ===========================================================================
+// Panel apartment block («муравейник»)
+// ===========================================================================
+
+/// Dense Soviet-style panel block: drab walls, repetitive window grid,
+/// balcony rows and a flat roof. Built to read as a bleak residential silhouette.
+fn build_panel_block(m: &mut BuildingMeshes, spec: &BuildingSpec, rng: &mut Rng) {
+    let w = spec.width;
+    let d = spec.depth;
+    let xf = w * 0.5;
+    let zf = d * 0.5;
+    let floors = spec.floors.max(6);
+    let fh = 2.8f32; // standard panel floor height
+    let h = floors as f32 * fh;
+    let wall = spec.wall;
+    let band = shade(wall, 0.86); // panel joint bands
+    let balcony_c = hex(0x8f8d86);
+
+    // Main volume + parapet.
+    m.matte.add_box(
+        Vec3::new(0.0, h * 0.5, 0.0),
+        Vec3::new(w, h, d),
+        wall,
+    );
+    m.matte.add_box(
+        Vec3::new(0.0, h + 0.45, 0.0),
+        Vec3::new(w + 0.3, 0.9, d + 0.3),
+        shade(wall, 0.92),
+    );
+    // Technical penthouse on the roof.
+    m.matte.add_box(
+        Vec3::new(w * 0.22, h + 1.6, 0.0),
+        Vec3::new(w * 0.3, 2.4, d * 0.4),
+        shade(wall, 0.8),
+    );
+
+    // Horizontal panel joints every floor (thin protruding bands on all facades).
+    for f in 1..floors {
+        let y = f as f32 * fh;
+        m.matte.add_box(
+            Vec3::new(0.0, y, 0.0),
+            Vec3::new(w + 0.16, 0.14, d + 0.16),
+            band,
+        );
+    }
+
+    // Window grid. Slum windows are mostly dark/cool, few warm lights.
+    let pick_kind = |rng: &mut Rng| -> WinKind {
+        let r = rng.unit();
+        if r < 0.22 {
+            WinKind::Warm
+        } else if r < 0.58 {
+            WinKind::Cool
+        } else {
+            WinKind::Dark
+        }
+    };
+    let win_w = 1.5f32;
+    let win_h = 1.5f32;
+    let bays_x = ((w - 2.0) / 3.1).floor().max(2.0) as usize;
+    let bays_z = ((d - 2.0) / 3.1).floor().max(2.0) as usize;
+    for f in 1..=floors {
+        let yc = (f as f32 - 0.5) * fh + 0.15;
+        for k in 0..bays_x {
+            let x = -xf + 1.0 + (w - 2.0) * (k as f32 + 0.5) / bays_x as f32;
+            m.window_typed(pick_kind(rng), Face::Front, x, yc, xf, zf, win_w, win_h, None);
+            m.window_typed(pick_kind(rng), Face::Back, x, yc, xf, zf, win_w, win_h, None);
+        }
+        for k in 0..bays_z {
+            let z = -zf + 1.0 + (d - 2.0) * (k as f32 + 0.5) / bays_z as f32;
+            m.window_typed(pick_kind(rng), Face::Right, z, yc, xf, zf, win_w, win_h, None);
+            m.window_typed(pick_kind(rng), Face::Left, z, yc, xf, zf, win_w, win_h, None);
+        }
+    }
+
+    // Balcony rows on the front facade: slab + railing every floor, every other bay.
+    for f in 1..floors {
+        let y = f as f32 * fh;
+        for k in (0..bays_x).step_by(2) {
+            let x = -xf + 1.0 + (w - 2.0) * (k as f32 + 0.5) / bays_x as f32;
+            m.matte.add_box(
+                Vec3::new(x, y + 0.08, zf + 0.65),
+                Vec3::new(2.3, 0.16, 1.3),
+                balcony_c,
+            );
+            m.matte.add_box(
+                Vec3::new(x, y + 0.55, zf + 1.28),
+                Vec3::new(2.3, 0.85, 0.08),
+                shade(balcony_c, 0.9),
+            );
+            for sx in [-1.0f32, 1.0] {
+                m.matte.add_box(
+                    Vec3::new(x + sx * 1.11, y + 0.55, zf + 0.65),
+                    Vec3::new(0.08, 0.85, 1.3),
+                    shade(balcony_c, 0.9),
+                );
+            }
+        }
+    }
+
+    // Entrance: dark doorway with a small canopy.
+    m.matte.add_box(
+        Vec3::new(0.0, 1.1, zf + 0.06),
+        Vec3::new(2.2, 2.2, 0.14),
+        hex(0x2e2c28),
+    );
+    m.matte.add_box(
+        Vec3::new(0.0, 2.5, zf + 0.45),
+        Vec3::new(3.2, 0.16, 1.0),
+        shade(wall, 0.75),
+    );
+
+    // Dirt streaks: a few darker vertical strips for a weathered look.
+    for _ in 0..3 {
+        let x = rng.range(-xf + 1.0, xf - 1.0);
+        let sw = rng.range(0.5, 1.1);
+        m.matte.add_box(
+            Vec3::new(x, h * 0.5, zf + 0.03),
+            Vec3::new(sw, h * rng.range(0.5, 0.9), 0.06),
+            shade(wall, 0.72),
+        );
+    }
+}
+
+// ===========================================================================
+// Shopping centre / boutique row
+// ===========================================================================
+
+/// Retail building: glass front, lit sign band and an entrance canopy.
+/// Large footprints become a full shopping centre, small ones a boutique.
+fn build_mall(m: &mut BuildingMeshes, spec: &BuildingSpec, rng: &mut Rng) {
+    let w = spec.width;
+    let d = spec.depth;
+    let xf = w * 0.5;
+    let zf = d * 0.5;
+    let big = w >= 30.0;
+    let wall = spec.wall;
+    let accent = spec.accent;
+    let floors = spec.floors.max(1);
+    let fh = if big { 4.6 } else { 3.4 };
+    let h = floors as f32 * fh + 0.6;
+
+    // Main volume + roof cap.
+    m.matte.add_box(Vec3::new(0.0, h * 0.5, 0.0), Vec3::new(w, h, d), wall);
+    m.matte.add_box(
+        Vec3::new(0.0, h + 0.25, 0.0),
+        Vec3::new(w + 0.4, 0.5, d + 0.4),
+        spec.roof,
+    );
+    // Rooftop HVAC boxes.
+    for k in 0..3 {
+        let x = -xf + w * (k as f32 + 0.5) / 3.0;
+        m.matte.add_box(
+            Vec3::new(x, h + 1.1, 0.0),
+            Vec3::new(2.4, 1.3, d * 0.4),
+            shade(spec.roof, 1.15),
+        );
+    }
+
+    // Glass front: two rows of large panes (one row for boutiques).
+    let rows = if big { 2 } else { 1 };
+    let pane_h = if big { 3.2 } else { 2.4 };
+    let bays = ((w - 3.0) / 4.2).floor().max(2.0) as usize;
+    for r in 0..rows {
+        let yc = 1.2 + r as f32 * (h - 2.4) / rows.max(1) as f32 + pane_h * 0.5;
+        for k in 0..bays {
+            let x = -xf + 1.5 + (w - 3.0) * (k as f32 + 0.5) / bays as f32;
+            let kind = if rng.chance(0.3) { WinKind::Warm } else { WinKind::Cool };
+            m.window_typed(kind, Face::Front, x, yc, xf, zf, 3.4, pane_h, Some(accent));
+        }
+    }
+    // Side glazing for the big mall.
+    if big {
+        for sz in [-1.0f32, 1.0] {
+            for k in 0..3 {
+                let z = -zf + d * (k as f32 + 0.5) / 3.0;
+                m.window_typed(WinKind::Cool, if sz > 0.0 { Face::Right } else { Face::Left }, z, h * 0.55, xf, zf, 3.0, 2.6, None);
+            }
+        }
+    }
+
+    // Entrance portal with canopy in the centre of the front.
+    m.matte.add_box(
+        Vec3::new(0.0, 1.6, zf + 0.08),
+        Vec3::new(4.6, 3.2, 0.18),
+        accent,
+    );
+    m.cool.add_box(
+        Vec3::new(0.0, 1.5, zf + 0.2),
+        Vec3::new(3.8, 2.8, 0.12),
+        Color::WHITE,
+    );
+    m.matte.add_box(
+        Vec3::new(0.0, 3.4, zf + 0.9),
+        Vec3::new(6.0, 0.22, 1.9),
+        shade(accent, 1.3),
+    );
+
+    // Sign band above the entrance + neon strip along the facade top.
+    let sign_y = h - 0.55;
+    m.matte.add_box(
+        Vec3::new(0.0, sign_y, zf + 0.12),
+        Vec3::new(w * 0.7, 0.9, 0.24),
+        accent,
+    );
+    m.neon_builder(0).add_box(
+        Vec3::new(0.0, sign_y, zf + 0.28),
+        Vec3::new(w * 0.66, 0.42, 0.1),
+        Color::WHITE,
+    );
+    // Boutique awning over the shop front.
+    if !big {
+        m.matte.add_box(
+            Vec3::new(0.0, 3.1, zf + 0.75),
+            Vec3::new(w * 0.92, 0.14, 1.5),
+            shade(wall, 0.7),
         );
     }
 }
