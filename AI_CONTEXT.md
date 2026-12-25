@@ -89,6 +89,29 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
 
 ## Отчёты сессий
 
+### Сессия Mistral Vibe, 2026-12-25 (аудит графических репозиториев + QA-инфраструктура)
+
+- **Аудит wildreach / 3d-world** (docs/SOURCES.md): wildreach **без лицензии** —
+  код копировать нельзя; 3d-world — MIT, но его шейдеры — GPU compute планетарной
+  симуляции, не Bevy-рендер. Ключевой вывод: **большинство техник из ТЗ уже
+  реализовано оригинально в RustWorld** (водный шейдер: flow-map волны, глубина,
+  пена, Fresnel; рельеф: multi-layer splatting + triplanar скалы; небо:
+  Atmosphere::earth). Чужой код не копировался.
+- **Визуальное улучшение**: водное отражение неба теперь с CPU-sky_tint —
+  синее днём, тёплое на закате/рассвете, тёмное ночью (water.wesl + water.rs).
+  Проверено скриншотами: закат даёт тёплое медное море, день — синее.
+- **ECS-рефакторинг**: `advance_clock` вынесен в отдельную систему (перед
+  `update_environment`) — теперь тестируется headless.
+- **Headless ECS-тесты** (3): реальный advance_clock в MinimalPlugins App,
+  600 обновлений без паник, пауза не двигает час, wrap при полночи.
+- **QA-инфраструктура**: `scripts/bench.sh` (median/1% low/max, debug+release),
+  `scripts/screenshot.sh` (xwd+ffmpeg), `tests/shaders.rs` (3 контракта шейдеров).
+- **Итог тестов: 28 зелёных** (21 unit + 4 ассеты + 3 шейдера).
+- bench.sh (debug): центр median 51.9, пауза median **59.5** (цель 60 достигнута),
+  промзона 53.7, спальники 51.9.
+- **Осталось непокрытым**: полный headless App с рендером (невозможно без GPU),
+  автоматический GPU readback, teardown segfault (внешняя проблема стека).
+
 ### Сессия Mistral Vibe, 2026-12-25 (оптимизация FPS + супер-тесты)
 
 - **Базовая линия FPS (debug, GTX 1060, шумная машина):** центр ~33–38,

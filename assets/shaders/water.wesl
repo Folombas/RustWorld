@@ -16,8 +16,10 @@ import bevy_pbr::render::{
 struct WaterParams {
     shallow: vec4<f32>,
     deep: vec4<f32>,
-    // x: ripple scale, y: ripple strength, z: foam amount
+    // x: ripple scale, y: ripple strength, z: foam amount, w: unused.
     params: vec4<f32>,
+    // rgb: sky reflection tint from the CPU (day blue / sunset orange / night dark).
+    sky_tint: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> water: WaterParams;
@@ -126,9 +128,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);
 
-    // Sky reflection grows at grazing angles (Fresnel).
+    // Sky reflection grows at grazing angles (Fresnel). The tint comes from the
+    // CPU: blue by day, warm at sunrise/sunset, dark at night.
     let fresnel = pow(1.0 - clamp(dot(pbr_input.N, pbr_input.V), 0.0, 1.0), 4.0);
-    let sky = vec3<f32>(0.62, 0.76, 0.90) * water.params.w;
+    let sky = water.sky_tint.rgb;
     out.color = vec4<f32>(mix(out.color.rgb, sky, fresnel * 0.6 * (1.0 - foam)), alpha);
 
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);

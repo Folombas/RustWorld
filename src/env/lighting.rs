@@ -121,10 +121,23 @@ pub fn setup_lights(mut commands: Commands, mut media: ResMut<Assets<ScatteringM
 // Per-frame update
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Per-frame update
+// ---------------------------------------------------------------------------
+
+/// Advances the day clock. Kept as a separate system (before
+/// `update_environment`) so it can run headless in tests with MinimalPlugins,
+/// without lights, materials or a render device.
+pub fn advance_clock(time: Res<Time>, mut cycle: ResMut<DayCycle>) {
+    let dt = time.delta_secs().min(0.1);
+    if !cycle.paused {
+        cycle.hour = (cycle.hour + cycle.speed * dt).rem_euclid(24.0);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn update_environment(
-    time: Res<Time>,
-    mut cycle: ResMut<DayCycle>,
+    cycle: Res<DayCycle>,
     mut sun_q: Query<&mut DirectionalLight, (With<SunLight>, Without<MoonLight>)>,
     mut moon_q: Query<&mut DirectionalLight, (With<MoonLight>, Without<SunLight>)>,
     mut sun_tf: Query<&mut Transform, (With<SunLight>, Without<MoonLight>)>,
@@ -134,11 +147,6 @@ pub fn update_environment(
     mut lamp_lights: Query<(&mut PointLight, &LampLight, &mut Visibility)>,
     mut last_hour: Local<f32>,
 ) {
-    // ---- Advance clock --------------------------------------------------------
-    let dt = time.delta_secs().min(0.1);
-    if !cycle.paused {
-        cycle.hour = (cycle.hour + cycle.speed * dt).rem_euclid(24.0);
-    }
     let hour = cycle.hour;
     // Every output below is a pure function of `hour`. When the clock is paused
     // or speed is zero the hour does not move, so skip the whole update: this
@@ -349,5 +357,67 @@ mod robustness_tests {
             }
             h += 0.05;
         }
+    }
+}
+
+#[cfg(test)]
+mod ecs_tests {
+    //! Headless ECS integration tests: the real `advance_clock` system running
+    //! inside a MinimalPlugins app (no window, no render device).
+    use super::*;
+
+    fn test_app(cycle: DayCycle) -> App {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(cycle)
+            .add_systems(Update, advance_clock);
+        app
+    }
+
+    #[test]
+    fn headless_clock_advances_and_stays_in_range() {
+        let mut app = test_app(DayCycle::default());
+        for _ in 0..600 {
+            app.update();
+        }
+        let cycle = app.world().resource::<DayCycle>();
+        assert!(cycle.hour.is_finite(), "hour must stay finite");
+        assert!(
+            (0.0..24.0).contains(&cycle.hour),
+            "hour {} out of [0, 24)",
+            cycle.hour
+        );
+        assert!(cycle.hour > 10.5, "clock must advance with default speed");
+    }
+
+    #[test]
+    fn headless_paused_clock_does_not_move() {
+        let mut app = test_app(DayCycle {
+            paused: true,
+            ..default()
+        });
+        for _ in 0..300 {
+            app.update();
+        }
+        let cycle = app.world().resource::<DayCycle>();
+        assert_eq!(cycle.hour, 10.5, "paused clock must not advance");
+    }
+
+    #[test]
+    fn headless_clock_wraps_at_midnight() {
+        let mut app = test_app(DayCycle {
+            hour: 23.999,
+            speed: 24.0, // a full day per second: crosses midnight within a second
+            ..default()
+        });
+        for _ in 0..240 {
+            app.update();
+        }
+        let cycle = app.world().resource::<DayCycle>();
+        assert!(
+            (0.0..24.0).contains(&cycle.hour),
+            "hour must wrap into [0, 24), got {}",
+            cycle.hour
+        );
     }
 }

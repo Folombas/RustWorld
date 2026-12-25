@@ -21,7 +21,8 @@ impl Plugin for EnvPlugin {
             .add_systems(
                 Update,
                 (
-                    lighting::update_environment,
+                    lighting::advance_clock,
+                    lighting::update_environment.after(lighting::advance_clock),
                     water::animate_water.after(lighting::update_environment),
                 ),
             );

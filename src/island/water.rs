@@ -22,7 +22,7 @@ use bevy::{
 
 use crate::env::lighting::{DayCycle, sun_elevation_deg};
 use crate::island::terrain::{CELL, HALF, Heightmap, WATER_LEVEL, assets_dir, to_grid, vertex_pos};
-use crate::island::{CITY_ELEV, CITY_SCALE, CITY_X, CITY_Z};
+use crate::island::{CITY_ELEV, CITY_SCALE, CITY_X, CITY_Z, smoothstep};
 use crate::plan::river_center_z;
 
 const SIDE: usize = Heightmap::SIDE;
@@ -288,6 +288,10 @@ pub struct WaterExtension {
     /// x: ripple scale, y: ripple strength, z: foam amount, w: unused.
     #[uniform(100)]
     pub params: Vec4,
+    /// rgb: sky reflection tint (blue by day, warm at sunrise/sunset, dark at night).
+    /// Computed on the CPU from the sun elevation so the shader stays cheap.
+    #[uniform(100)]
+    pub sky_tint: LinearRgba,
 }
 
 impl MaterialExtension for WaterExtension {
@@ -366,6 +370,7 @@ pub fn spawn_water(
                 shallow: LinearRgba::from(Color::srgb(0.25, 0.52, 0.55)),
                 deep: LinearRgba::from(Color::srgb(0.05, 0.19, 0.30)),
                 params: Vec4::new(0.2, 0.55, 0.8, 1.0),
+                sky_tint: LinearRgba::rgb(0.62, 0.76, 0.90),
             },
         })),
         Transform::default(),
@@ -491,8 +496,10 @@ fn write_surface(mesh: &mut Mesh, sim: &WaterSim, hm: &Heightmap) {
     }
 }
 
-/// Keeps the water's sky reflection in sync with the day–night cycle: bright and
-/// hazy by day, nearly black at night (with a faint moonlit blue).
+/// Keeps the water's sky reflection in sync with the day–night cycle: blue by
+/// day, warm orange around sunrise/sunset, nearly black at night. The tint is
+/// computed on the CPU so the fragment shader stays cheap; the material is only
+/// touched when the value actually moved.
 pub fn update_water_lighting(
     cycle: Res<DayCycle>,
     surface: Query<&MeshMaterial3d<WaterMaterial>, With<WaterSurface>>,
@@ -505,13 +512,21 @@ pub fn update_water_lighting(
         return;
     };
     let elev = sun_elevation_deg(cycle.hour);
-    let t = ((elev + 5.0) / 10.0).clamp(0.0, 1.0);
-    let day = t * t * (3.0 - 2.0 * t);
-    let w = 0.025 + 0.975 * day;
-    // Only touch the material when the value actually moved: writing it every
-    // frame would re-upload the bind group even while the clock is paused.
-    if (material.extension.params.w - w).abs() > 1e-4 {
-        material.extension.params.w = w;
+    // Day factor: 0 at/below the horizon, 1 high in the sky.
+    let day_f = smoothstep(-2.0, 18.0, elev);
+    // Dusk warmth: a bell around the horizon, only while the sun is up-ish.
+    let dusk_f = (1.0 - (elev.abs() / 12.0).min(1.0)) * smoothstep(-10.0, -2.0, elev);
+    let night = Vec3::new(0.02, 0.035, 0.07);
+    let day_c = Vec3::new(0.62, 0.76, 0.90);
+    let dusk_c = Vec3::new(1.0, 0.5, 0.22);
+    let mut tint = night.lerp(day_c, day_f);
+    tint = tint.lerp(dusk_c, dusk_f * 0.85);
+    let old = material.extension.sky_tint;
+    if (old.red - tint.x).abs() > 1e-4
+        || (old.green - tint.y).abs() > 1e-4
+        || (old.blue - tint.z).abs() > 1e-4
+    {
+        material.extension.sky_tint = LinearRgba::rgb(tint.x, tint.y, tint.z);
     }
 }
 

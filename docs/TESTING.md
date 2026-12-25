@@ -34,6 +34,8 @@ cargo run -- --bench --exit-after 14   # замер FPS (нужен GPU и X11)
 | Симуляция воды | `simulation_is_deterministic_and_finite` | недетерминизм/NaN в CPU-симуляции воды |
 | Парсеры | `springs_parser_*`, `plateau_mask_*`, `plateaus_are_built_up_*` | битые строки родников, маска плато |
 | CLI | `screenshot_flag_fails_fast_with_deprecation`, `time_flag_freezes_clock_*`, `camera_flags_parse_vec3`, `no_flags_means_interactive_menu`, `help_returns_help_outcome` | регрессии `--screenshot` (должен падать с code 2, а не виснуть), парсинг флагов |
+| Headless ECS | `headless_clock_advances_and_stays_in_range`, `headless_paused_clock_does_not_move`, `headless_clock_wraps_at_midnight` | реальный `advance_clock` в MinimalPlugins App: 600 обновлений без паник, инварианты часа |
+| Контракты шейдеров | `tests/shaders.rs` (3 теста) | шейдеры exist/non-empty, entry points, uniform-контракт `sky_tint`, отсутствие ссылок на удалённый sky.wgsl |
 
 ### Интеграционные тесты ассетов (`tests/assets.rs`)
 
@@ -49,14 +51,28 @@ cargo run -- --bench --exit-after 14   # замер FPS (нужен GPU и X11)
 | Генерация `CityPlan` | < 1 с (факт ~40–90 мс) | `plan_generation_stays_within_time_budget` |
 | FPS на GTX 1060 (debug) | измеряется вручную, цель 60 | `cargo run -- --bench --exit-after 14` |
 
+## Скрипты
+
+- `scripts/check.sh` — fmt + clippy `-D warnings` + все тесты
+- `scripts/bench.sh [debug|release]` — бенчмарк: фиксированные ракурсы, warm-up,
+  median / 1% low / max / avg (shared-машина шумная, сравнивайте медианы)
+- `scripts/screenshot.sh <out.png> <cam> <look> [time] [fov]` — скриншот через
+  X11 `xwd`+`ffmpeg` (замена депрекейченного `--screenshot`)
+
 ## Что НЕ покрыто тестами (и почему)
 
 - **GPU readback / реальный рендер**: скриншоты через Bevy API зависали в wgpu 30
-  (депрекейчены); визуальная проверка — вручную через `xwd`+`ffmpeg` (README «Скриншоты»).
-- **Real FPS на железе**:shared-машина шумная (±20 %); замеры — вручную, см. отчёты сессий.
-- **Headless ECS-прогон полного App**: требует render-плагинов; покрывается ручным
-  запуском. Unit-тесты покрывают чистую логику (план, симуляции, математика, CLI).
+  (депрекейчены); визуальная проверка — `scripts/screenshot.sh` (xwd+ffmpeg).
+  Автоматического GPU-теста нет: readback в этом стеке ненадёжен.
+- **Real FPS на железе**: shared-машина шумная (±20 %); используйте `scripts/bench.sh`
+  с медиана/1% low, отдельно debug и release.
+- **Headless-прогон ПОЛНОГО App** (со всеми плагинами): требует render-device;
+  покрывается headless-тестами ключевых систем (`advance_clock`) и ручным запуском.
+  Полный headless App с рендером невозможен без GPU — документированное ограничение.
 - **Физика/коллизии**: отсутствуют в проекте (см. SPECIFICATION §6) — тестировать нечего.
+- **Teardown segfault при выходе**: pre-existing проблема Bevy/wgpu/NVIDIA driver,
+  воспроизводится на базовом коммите; безопасного устранения в коде приложения нет —
+  задокументировано как внешняя проблема стека.
 
 ## Добавление новых тестов
 
