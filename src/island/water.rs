@@ -350,12 +350,22 @@ fn fix_ring_winding(mesh: &mut Mesh) {
 pub fn update_water_mesh(
     mut sim: ResMut<WaterSim>,
     hm: Res<Heightmap>,
+    time: Res<Time>,
     surface: Query<&Mesh3d, With<WaterSurface>>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut accum: Local<f32>,
 ) {
     if !sim.changed {
         return;
     }
+    // The simulation runs at 30 Hz; rewriting all ~66k surface vertices is
+    // expensive, so push mesh updates at 15 Hz. `changed` stays set so the
+    // next frame retries until the accumulator allows a write.
+    *accum += time.delta_secs();
+    if *accum < 1.0 / 15.0 {
+        return;
+    }
+    *accum = 0.0;
     sim.changed = false;
     let Ok(handle) = surface.single() else {
         return;
@@ -433,7 +443,12 @@ pub fn update_water_lighting(
     let elev = sun_elevation_deg(cycle.hour);
     let t = ((elev + 5.0) / 10.0).clamp(0.0, 1.0);
     let day = t * t * (3.0 - 2.0 * t);
-    material.extension.params.w = 0.025 + 0.975 * day;
+    let w = 0.025 + 0.975 * day;
+    // Only touch the material when the value actually moved: writing it every
+    // frame would re-upload the bind group even while the clock is paused.
+    if (material.extension.params.w - w).abs() > 1e-4 {
+        material.extension.params.w = w;
+    }
 }
 
 #[cfg(test)]

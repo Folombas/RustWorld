@@ -918,7 +918,15 @@ fn update_smoke(
     cams: Query<&GlobalTransform, With<Camera3d>>,
     smoke_q: Query<&Mesh3d, With<SmokeMesh>>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut accum: Local<f32>,
 ) {
+    // The smoke is a small billboard mesh rebuilt from scratch; 30 Hz updates
+    // are visually indistinguishable and halve the per-frame mesh churn.
+    *accum += time.delta_secs();
+    if *accum < 1.0 / 30.0 {
+        return;
+    }
+    *accum = 0.0;
     let Ok(cam) = cams.single() else {
         return;
     };

@@ -32,8 +32,6 @@ pub struct DayCycle {
     /// Game hours per real second.
     pub speed: f32,
     pub paused: bool,
-    /// Real seconds elapsed since launch — drives particle/water animation.
-    pub cloud_time: f32,
 }
 
 impl Default for DayCycle {
@@ -42,7 +40,6 @@ impl Default for DayCycle {
             hour: 10.5,
             speed: HOURS_PER_SECOND_DEFAULT,
             paused: false,
-            cloud_time: 0.0,
         }
     }
 }
@@ -135,14 +132,21 @@ pub fn update_environment(
     mut std_mats: ResMut<Assets<StandardMaterial>>,
     mats: Res<CityMaterials>,
     mut lamp_lights: Query<(&mut PointLight, &LampLight, &mut Visibility)>,
+    mut last_hour: Local<f32>,
 ) {
     // ---- Advance clock --------------------------------------------------------
     let dt = time.delta_secs().min(0.1);
-    cycle.cloud_time += dt;
     if !cycle.paused {
         cycle.hour = (cycle.hour + cycle.speed * dt).rem_euclid(24.0);
     }
     let hour = cycle.hour;
+    // Every output below is a pure function of `hour`. When the clock is paused
+    // or speed is zero the hour does not move, so skip the whole update: this
+    // avoids re-uploading lights and emissive materials every frame for free.
+    if (hour - *last_hour).abs() < 1e-6 {
+        return;
+    }
+    *last_hour = hour;
 
     // ---- Sun & moon geometry ---------------------------------------------------
     let s = (hour - SUNRISE_HOUR) / (SUNSET_HOUR - SUNRISE_HOUR);
