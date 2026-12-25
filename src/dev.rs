@@ -1,10 +1,9 @@
-//! Developer / automation CLI: headless-style screenshots, time control,
-//! fixed cameras, profiling and timed exit. All flags are optional; with no
-//! flags the app runs interactively.
+//! Developer / automation CLI: time control, fixed cameras, profiling and
+//! timed exit. All flags are optional; with no flags the app runs interactively.
 //!
 //! ```text
-//! cargo run -- --time 13 --screenshot /tmp/shot.png
-//! cargo run -- --time 21.2 --speed 0 --cam 60,35,120 --look 0,5,-80 --screenshot night.png
+//! cargo run -- --time 13
+//! cargo run -- --time 21.2 --speed 0 --cam 60,35,120 --look 0,5,-80
 //! cargo run -- --bench --exit-after 20
 //! ```
 //!
@@ -15,30 +14,30 @@
 //!   `--cam x,y,z`             fixed camera position (locks the rig)
 //!   `--look x,y,z`            camera focus point
 //!   `--fov <deg>`             camera field of view
-//!   `--screenshot <path>`     save a PNG via the Bevy screenshot API
-//!   `--frames <n>`            frames to render before the screenshot (default 300)
 //!   `--exit-after <sec>`      quit after N seconds
 //!   `--bench`                 print average FPS every 2 s
 //!   `--hide-hud`              start with the HUD hidden
 //!   `--menu`                  start in the main menu even when other flags are given
 //!   `--auto-orbit`            keep the automatic camera orbit enabled
+//!
+//! Deprecated: `--screenshot <path>` / `--frames <n>` — the Bevy 0.20.1
+//! screenshot readback hangs in this application (wgpu 30 `map_async`
+//! callback never completes). The flag now fails fast with guidance to use
+//! the X11 `xwd` capture instead. See README.md "Скриншоты".
 
 use bevy::prelude::*;
-use bevy::render::view::screenshot::{Capturing, Screenshot, save_to_disk};
 
 use crate::env::lighting::DayCycle;
 use crate::ui::HudPrefs;
 
 #[derive(Resource, Debug, Clone)]
 pub struct DevOptions {
-    pub screenshot: Option<String>,
     pub time: Option<f32>,
     pub speed: Option<f32>,
     pub paused: bool,
     pub cam: Option<Vec3>,
     pub look: Option<Vec3>,
     pub fov: Option<f32>,
-    pub frames: u32,
     pub exit_after: Option<f32>,
     pub bench: bool,
     pub hide_hud: bool,
@@ -63,14 +62,12 @@ impl DevOptions {
 impl Default for DevOptions {
     fn default() -> Self {
         Self {
-            screenshot: None,
             time: None,
             speed: None,
             paused: false,
             cam: None,
             look: None,
             fov: None,
-            frames: 300,
             exit_after: None,
             bench: false,
             hide_hud: false,
@@ -105,14 +102,30 @@ pub fn parse_args() -> DevOptions {
             }
         };
         match a {
-            "--screenshot" => o.screenshot = next_val(&mut i),
+            "--screenshot" => {
+                // Deprecated: the Bevy 0.20.1 screenshot readback hangs in this
+                // application, so fail fast instead of silently doing nothing.
+                let _ = next_val(&mut i);
+                eprintln!(
+                    "rustworld: --screenshot is deprecated and does not work with Bevy 0.20.1\n\
+                     (the screenshot readback hangs: wgpu 30 map_async callback never completes).\n\
+                     Use the X11 capture instead:\n\
+                     \x20 1. start the game in the background with your other flags\n\
+                     \x20 2. xwd -id <window_id> -out shot.xwd   (window id: wmctrl -l)\n\
+                     \x20 3. ffmpeg -i shot.xwd shot.png"
+                );
+                std::process::exit(2);
+            }
+            "--frames" => {
+                // Accepted for CLI compatibility; only meant for --screenshot.
+                let _ = next_val(&mut i);
+            }
             "--time" => o.time = next_val(&mut i).and_then(|v| v.parse().ok()),
             "--speed" => o.speed = next_val(&mut i).and_then(|v| v.parse().ok()),
             "--paused" => o.paused = true,
             "--cam" => o.cam = next_val(&mut i).and_then(|v| parse_vec3(&v)),
             "--look" => o.look = next_val(&mut i).and_then(|v| parse_vec3(&v)),
             "--fov" => o.fov = next_val(&mut i).and_then(|v| v.parse().ok()),
-            "--frames" => o.frames = next_val(&mut i).and_then(|v| v.parse().ok()).unwrap_or(300),
             "--exit-after" => o.exit_after = next_val(&mut i).and_then(|v| v.parse().ok()),
             "--bench" => o.bench = true,
             "--hide-hud" => o.hide_hud = true,
@@ -126,7 +139,8 @@ pub fn parse_args() -> DevOptions {
             "--help" | "-h" => {
                 println!(
                     "RustWorld flags: --time <h> --speed <h/s> --paused --cam x,y,z --look x,y,z --fov <deg>\n\
-                     --screenshot <path> --frames <n> --exit-after <s> --bench --hide-hud --auto-orbit --menu"
+                     --exit-after <s> --bench --hide-hud --auto-orbit --menu\n\
+                     (--screenshot is deprecated: see README.md, section 'Скриншоты')"
                 );
                 std::process::exit(0);
             }
@@ -179,50 +193,15 @@ impl Plugin for DevPlugin {
 
 #[derive(Default)]
 struct DriverState {
-    frame: u32,
-    shot_requested: bool,
-    frames_after_shot: u32,
     exit_written: bool,
 }
 
-#[allow(clippy::too_many_arguments)]
 fn dev_driver(
     opts: Res<DevOptions>,
     time: Res<Time>,
-    mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
     mut st: Local<DriverState>,
-    capturing: Query<(), With<Capturing>>,
-    windows: Query<(), With<Window>>,
 ) {
-    st.frame += 1;
-    if let Some(path) = &opts.screenshot {
-        if !st.shot_requested && st.frame >= opts.frames.max(2) {
-            st.shot_requested = true;
-            if windows.iter().next().is_some() {
-                commands
-                    .spawn(Screenshot::primary_window())
-                    .observe(save_to_disk(path.clone()));
-                info!("Screenshot requested -> {path}");
-            } else {
-                warn!("Screenshot skipped: no window available");
-                st.frames_after_shot = 100;
-            }
-        }
-        if st.shot_requested {
-            st.frames_after_shot += 1;
-            let saved = st.frames_after_shot > 15 && capturing.iter().next().is_none();
-            let timed_out = st.frames_after_shot > 240;
-            if (saved || timed_out) && !st.exit_written && opts.exit_after.is_none() {
-                info!(
-                    "Screenshot saved ({} frames after request); exiting.",
-                    st.frames_after_shot
-                );
-                exit.write(AppExit::Success);
-                st.exit_written = true;
-            }
-        }
-    }
     if let Some(limit) = opts.exit_after
         && time.elapsed_secs() >= limit
         && !st.exit_written

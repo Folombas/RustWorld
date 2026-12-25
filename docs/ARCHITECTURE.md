@@ -137,4 +137,6 @@ island/water::simulate → update_water_mesh → update_water_lighting
 - ~~`src/env/sky.rs` + `assets/shaders/sky.wgsl`~~ — мёртвый купольный шейдер неба
   **удалён** (коммит «chore: remove dead sky shader code»). Небо рисует
   `Atmosphere::earth` Bevy.
-- `--screenshot` (`dev.rs` + Bevy Screenshot API) не сохраняет файл — см. SPECIFICATION §8.
+- `--screenshot` (`dev.rs`) **депрекейтед**: readback Bevy Screenshot API зависает
+  в этом приложении; флаг падает с сообщением при старте, обход `xwd`+`ffmpeg`
+  описан в README «Скриншоты» и SPECIFICATION §8.

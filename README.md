@@ -57,7 +57,7 @@ cargo run -- --help            # список CLI-флагов
 | P | пауза времени |
 | H | скрыть / показать интерфейс |
 
-### CLI-флаги (для скриншотов, замеров и отладки)
+### CLI-флаги (для замеров и отладки)
 
 ```
 --time <h>             начальное время суток (0..24); по умолчанию замораживает часы
@@ -66,8 +66,6 @@ cargo run -- --help            # список CLI-флагов
 --cam x,y,z            фиксированная позиция камеры (блокирует управление)
 --look x,y,z           точка фокуса камеры
 --fov <deg>            угол обзора
---screenshot <path>    сохранить PNG через Bevy Screenshot API и выйти
---frames <n>           сколько кадров отрисовать до скриншота (по умолчанию 150)
 --exit-after <sec>     выйти через N секунд
 --bench                печатать средний FPS каждые 2 секунды
 --hide-hud             старт с скрытым HUD
@@ -77,11 +75,30 @@ cargo run -- --help            # список CLI-флагов
 Примеры:
 
 ```bash
-cargo run -- --time 13 --cam 130,90,110 --look 0,0,-70 --fov 50 --screenshot day.png
-cargo run -- --time 20.85 --hide-hud --screenshot sunset.png
-cargo run -- --time 23 --cam 60,22,35 --look 100,12,-90 --fov 62 --hide-hud --screenshot neon.png
+cargo run -- --time 13 --cam 130,90,110 --look 0,0,-70 --fov 50 --exit-after 20
+cargo run -- --time 20.85 --hide-hud --exit-after 20
 cargo run -- --bench --exit-after 14
 ```
+
+### Скриншоты
+
+Флаг `--screenshot` **депрекейтед**: readback Bevy 0.20.1 в этом приложении
+зависает (wgpu 30 `map_async` callback не вызывается), поэтому флаг падает
+с объяснением сразу при старте. Надёжный способ сделать скриншот на X11:
+
+```bash
+# 1. Запустить игру фоном с нужными флагами
+env -u LD_LIBRARY_PATH cargo run -- --time 13 --cam 190,260,80 --look 190,0,80 &
+# 2. Найти id окна и сохранить его содержимое
+wmctrl -l | grep 'Summer City'
+xwd -id <window_id> -out shot.xwd
+# 3. Конвертировать в PNG (тоже с чистым окружением)
+env -u LD_LIBRARY_PATH ffmpeg -i shot.xwd -y shot.png
+```
+
+> Важно: все команды, использующие графические библиотеки, запускайте с
+> `env -u LD_LIBRARY_PATH`, иначе старая `libstdc++.so.6` из агентского
+> окружения ломает Vulkan.
 
 ## Архитектура
 
