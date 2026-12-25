@@ -1,14 +1,16 @@
-//! HUD: clock, time-of-day phase, speed and control hints.
+//! HUD (`GameState::Playing`): clock, time-of-day phase, speed and control hints.
 //!
 //! The HUD is plain Bevy UI (no external UI framework) with the bundled
-//! DejaVu Sans fonts for Cyrillic support. Press `H` to hide it.
+//! DejaVu Sans fonts for Cyrillic support. Press `H` to hide/show it and `Esc`
+//! to return to the main menu. While in `GameState::Menu` the HUD is hidden
+//! automatically.
 
 use bevy::prelude::*;
 use bevy::text::FontSize;
 
-use crate::config::{SetupSet, HOURS_PER_SECOND_DEFAULT};
-use crate::dev::DevOptions;
+use crate::config::{HOURS_PER_SECOND_DEFAULT, SetupSet};
 use crate::env::lighting::DayCycle;
+use crate::state::GameState;
 
 #[derive(Component)]
 struct HudRoot;
@@ -25,12 +27,24 @@ struct SpeedText;
 #[derive(Component)]
 struct FpsText;
 
+/// User preference: the `H` key toggles it, `--hide-hud` sets it at startup.
+/// Actual visibility is derived from this preference and the current state.
+#[derive(Resource, Default)]
+pub struct HudPrefs {
+    pub hidden: bool,
+}
+
 pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup_hud.in_set(SetupSet::Hud))
-            .add_systems(Update, (hotkeys, update_hud).chain());
+        app.init_resource::<HudPrefs>()
+            .add_systems(Startup, setup_hud.in_set(SetupSet::Hud))
+            .add_systems(Update, sync_hud_visibility)
+            .add_systems(
+                Update,
+                (hotkeys, update_hud).run_if(in_state(GameState::Playing)),
+            );
     }
 }
 
@@ -39,10 +53,30 @@ const TEXT_MAIN: Color = Color::srgb(0.98, 0.95, 0.88);
 const TEXT_SOFT: Color = Color::srgb(0.82, 0.86, 0.92);
 const TEXT_ACCENT: Color = Color::srgb(0.98, 0.82, 0.52);
 
-fn setup_hud(mut commands: Commands, assets: Res<AssetServer>, opts: Res<DevOptions>) {
+type ClockQuery<'w, 's> =
+    Query<'w, 's, &'static mut Text, (With<ClockText>, Without<PhaseText>, Without<SpeedText>)>;
+type PhaseQuery<'w, 's> =
+    Query<'w, 's, &'static mut Text, (With<PhaseText>, Without<ClockText>, Without<SpeedText>)>;
+type SpeedQuery<'w, 's> =
+    Query<'w, 's, &'static mut Text, (With<SpeedText>, Without<ClockText>, Without<PhaseText>)>;
+type FpsQuery<'w, 's> = Query<
+    'w,
+    's,
+    &'static mut Text,
+    (
+        With<FpsText>,
+        Without<ClockText>,
+        Without<PhaseText>,
+        Without<SpeedText>,
+    ),
+>;
+
+fn setup_hud(mut commands: Commands, assets: Res<AssetServer>) {
     let font_regular = assets.load("fonts/DejaVuSans.ttf");
     let font_bold = assets.load("fonts/DejaVuSans-Bold.ttf");
-    let vis = if opts.hide_hud { Visibility::Hidden } else { Visibility::Visible };
+    // Visibility is driven every frame by `sync_hud_visibility`; start hidden
+    // so nothing flashes during the first startup frame.
+    let vis = Visibility::Hidden;
 
     // ---- Top-left: clock panel -------------------------------------------------
     commands
@@ -114,7 +148,7 @@ fn setup_hud(mut commands: Commands, assets: Res<AssetServer>, opts: Res<DevOpti
         BackgroundColor(Color::srgba(0.035, 0.055, 0.09, 0.5)),
         Text::new(
             "ПКМ + мышь — обзор   •   WASD — движение   •   Q/E — поворот   •   колесо — приближение\n\
-             Пробел — автооблёт   •   T / Y — +1 / −1 час   •   [ ] — скорость   •   P — пауза   •   H — скрыть интерфейс   •   R — сброс",
+             Пробел — автооблёт   •   T / Y — +1 / −1 час   •   [ ] — скорость   •   P — пауза   •   H — скрыть интерфейс   •   R — сброс   •   Esc — меню",
         ),
         TextFont {
             font: font_regular.clone().into(),
@@ -151,19 +185,35 @@ fn setup_hud(mut commands: Commands, assets: Res<AssetServer>, opts: Res<DevOpti
     ));
 }
 
+/// Show the HUD only in `GameState::Playing` and when not hidden by the user.
+fn sync_hud_visibility(
+    state: Res<State<GameState>>,
+    prefs: Res<HudPrefs>,
+    mut hud_q: Query<&mut Visibility, With<HudRoot>>,
+) {
+    let want = if *state.get() == GameState::Playing && !prefs.hidden {
+        Visibility::Visible
+    } else {
+        Visibility::Hidden
+    };
+    for mut vis in &mut hud_q {
+        if *vis != want {
+            *vis = want;
+        }
+    }
+}
+
 fn hotkeys(
     keys: Res<ButtonInput<KeyCode>>,
     mut cycle: ResMut<DayCycle>,
-    mut hud_q: Query<&mut Visibility, With<HudRoot>>,
-    mut hidden: Local<Option<bool>>,
+    mut prefs: ResMut<HudPrefs>,
+    mut next: ResMut<NextState<GameState>>,
 ) {
+    if keys.just_pressed(KeyCode::Escape) {
+        next.set(GameState::Menu);
+    }
     if keys.just_pressed(KeyCode::KeyH) {
-        let now_hidden = !hidden.unwrap_or(false);
-        hidden.replace(now_hidden);
-        let vis = if now_hidden { Visibility::Hidden } else { Visibility::Visible };
-        for mut v in &mut hud_q {
-            *v = vis;
-        }
+        prefs.hidden = !prefs.hidden;
     }
     if keys.just_pressed(KeyCode::KeyT) {
         cycle.hour = (cycle.hour + 1.0).rem_euclid(24.0);
@@ -182,14 +232,13 @@ fn hotkeys(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn update_hud(
     time: Res<Time>,
     cycle: Res<DayCycle>,
-    mut clock_q: Query<&mut Text, (With<ClockText>, Without<PhaseText>, Without<SpeedText>)>,
-    mut phase_q: Query<&mut Text, (With<PhaseText>, Without<ClockText>, Without<SpeedText>)>,
-    mut speed_q: Query<&mut Text, (With<SpeedText>, Without<ClockText>, Without<PhaseText>)>,
-    mut fps_q: Query<&mut Text, (With<FpsText>, Without<ClockText>, Without<PhaseText>, Without<SpeedText>)>,
+    mut clock_q: ClockQuery,
+    mut phase_q: PhaseQuery,
+    mut speed_q: SpeedQuery,
+    mut fps_q: FpsQuery,
     mut acc: Local<(f32, u32)>,
 ) {
     let hour = cycle.hour;
@@ -216,7 +265,7 @@ fn update_hud(
         acc.0 = 0.0;
         acc.1 = 0;
         if let Ok(mut t) = fps_q.single_mut() {
-            t.0 = format!("FPS {:.0}", fps);
+            t.0 = format!("FPS {fps:.0}");
         }
     }
 }

@@ -5,7 +5,7 @@ use bevy::prelude::*;
 use crate::city::materials::CityMaterials;
 use crate::city::mesh_builder::MeshBuilder;
 use crate::config::*;
-use crate::plan::{river_bank_polyline, river_center, river_normal_south, river_tangent};
+use crate::plan::{river_bank_polyline, river_normal_south, river_tangent};
 use crate::util::color::palette::*;
 use crate::util::color::{mix, shade};
 
@@ -16,34 +16,22 @@ const QUAY_OUTER: f32 = RIVER_HALF_WIDTH + 1.15;
 const QUAY_TOP_Y: f32 = 0.30;
 const WALL_BOTTOM_Y: f32 = -3.2;
 
-pub fn spawn_river(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mats: Res<CityMaterials>) {
-    // ---- Water surface -----------------------------------------------------
-    let mut center_pts = Vec::new();
-    let mut x = -RIVER_RENDER_X;
-    while x <= RIVER_RENDER_X + 0.001 {
-        center_pts.push(river_center(x));
-        x += 3.0;
-    }
-    let mut water = MeshBuilder::new();
-    water.add_ribbon(
-        &center_pts,
-        RIVER_HALF_WIDTH * 2.0 + 0.6,
-        RIVER_WATER_Y,
-        Color::WHITE,
-        Some(26.0),
-    );
-    let water_mesh = meshes.add(water.build());
-    commands.spawn((
-        Name::new("RiverWater"),
-        Mesh3d(water_mesh),
-        MeshMaterial3d(mats.water.clone()),
-    ));
+pub fn spawn_river(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mats: Res<CityMaterials>,
+    root: Res<crate::island::CityRoot>,
+) {
+    // The water surface is drawn by the island's shallow-water simulation; here we
+    // build only the stone quays and embankment walls along the city reach.
+    let x0 = -264.0;
+    let x1 = 264.0;
 
     // ---- Stone quays + embankment walls --------------------------------------
     let mut quays = MeshBuilder::new();
     for side in [-1.0f32, 1.0f32] {
-        let inner = river_bank_polyline(-RIVER_RENDER_X, RIVER_RENDER_X, 4.0, side, -0.15);
-        let outer = river_bank_polyline(-RIVER_RENDER_X, RIVER_RENDER_X, 4.0, side, 1.15);
+        let inner = river_bank_polyline(x0, x1, 4.0, side, -0.15);
+        let outer = river_bank_polyline(x0, x1, 4.0, side, 1.15);
 
         // River face of the quay wall.
         for i in 0..inner.len() - 1 {
@@ -54,7 +42,8 @@ pub fn spawn_river(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mat
             let b_lo = Vec3::new(b.x, WALL_BOTTOM_Y, b.y);
             let b_hi = Vec3::new(b.x, QUAY_TOP_Y, b.y);
             // Subtle stone-block colour variation.
-            let band = ((a.x * 0.11).sin() * 0.5 + 0.5) * 0.5 + ((a.x * 0.037 + 1.3).sin() * 0.5 + 0.5) * 0.5;
+            let band = ((a.x * 0.11).sin() * 0.5 + 0.5) * 0.5
+                + ((a.x * 0.037 + 1.3).sin() * 0.5 + 0.5) * 0.5;
             let c = mix(BRIDGE_STONE_DARK, COBBLE_DARK, band * 0.7);
             if side > 0.0 {
                 quays.add_quad(a_lo, a_hi, b_hi, b_lo, c);
@@ -90,15 +79,21 @@ pub fn spawn_river(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mat
             .collect();
         let _ = top_mid;
         let cap = river_bank_polyline(
-            -RIVER_RENDER_X,
-            RIVER_RENDER_X,
+            x0,
+            x1,
             4.0,
             side,
             (QUAY_INNER + QUAY_OUTER) * 0.5 - RIVER_HALF_WIDTH,
         );
-        quays.add_ribbon(&cap, QUAY_OUTER - QUAY_INNER, QUAY_TOP_Y, BRIDGE_STONE, None);
+        quays.add_ribbon(
+            &cap,
+            QUAY_OUTER - QUAY_INNER,
+            QUAY_TOP_Y,
+            BRIDGE_STONE,
+            None,
+        );
         // Darker shadow line under the lip.
-        let lip = river_bank_polyline(-RIVER_RENDER_X, RIVER_RENDER_X, 4.0, side, 1.15);
+        let lip = river_bank_polyline(x0, x1, 4.0, side, 1.15);
         for i in 0..lip.len() - 1 {
             let a = lip[i];
             let b = lip[i + 1];
@@ -115,7 +110,7 @@ pub fn spawn_river(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mat
             }
         }
         // A thin shadow strip on the water side just below the coping.
-        let edge = river_bank_polyline(-RIVER_RENDER_X, RIVER_RENDER_X, 4.0, side, -0.15);
+        let edge = river_bank_polyline(x0, x1, 4.0, side, -0.15);
         for i in 0..edge.len() - 1 {
             let a = edge[i];
             let b = edge[i + 1];
@@ -138,5 +133,6 @@ pub fn spawn_river(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mat
         Name::new("RiverQuays"),
         Mesh3d(quay_mesh),
         MeshMaterial3d(mats.matte.clone()),
+        ChildOf(root.0),
     ));
 }

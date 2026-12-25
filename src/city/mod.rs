@@ -16,11 +16,20 @@ pub struct CityPlugin;
 
 impl Plugin for CityPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, materials::setup_materials.in_set(SetupSet::Materials))
-            .add_systems(Startup, build_plan.in_set(SetupSet::Plan))
-            .add_systems(Startup, building::spawn_buildings.in_set(SetupSet::Buildings))
-            .add_systems(Startup, props::spawn_props.in_set(SetupSet::Props))
-            .add_systems(Startup, vegetation::spawn_vegetation.in_set(SetupSet::Vegetation));
+        app.add_systems(
+            Startup,
+            materials::setup_materials.in_set(SetupSet::Materials),
+        )
+        .add_systems(Startup, build_plan.in_set(SetupSet::Plan))
+        .add_systems(
+            Startup,
+            building::spawn_buildings.in_set(SetupSet::Buildings),
+        )
+        .add_systems(Startup, props::spawn_props.in_set(SetupSet::Props))
+        .add_systems(
+            Startup,
+            vegetation::spawn_vegetation.in_set(SetupSet::Vegetation),
+        );
     }
 }
 
@@ -29,6 +38,10 @@ impl Plugin for CityPlugin {
 fn build_plan(mut commands: Commands) {
     let t0 = std::time::Instant::now();
     let plan = build_city_plan();
-    info!("City plan generated in {:.1} ms: {}", t0.elapsed().as_secs_f32() * 1000.0, plan.stats.report());
+    info!(
+        "City plan generated in {:.1} ms: {}",
+        t0.elapsed().as_secs_f32() * 1000.0,
+        plan.stats.report()
+    );
     commands.insert_resource(plan);
 }

@@ -5,8 +5,8 @@
 //! `append_transformed`, so the whole city's greenery is drawn with a few
 //! dozen draw calls while still casting shadows.
 
-use std::collections::HashMap;
 use bevy::prelude::*;
+use std::collections::HashMap;
 use std::f32::consts::TAU;
 
 use crate::city::materials::CityMaterials;
@@ -22,18 +22,27 @@ pub fn spawn_vegetation(
     mut meshes: ResMut<Assets<Mesh>>,
     mats: Res<CityMaterials>,
     plan: Res<CityPlan>,
+    root: Res<crate::island::CityRoot>,
 ) {
     // ---- Prototypes ----------------------------------------------------------
     let protos = [
-        (TreeKind::Lush, (0..4).map(|v| build_lush(v)).collect::<Vec<_>>()),
-        (TreeKind::Poplar, (0..2).map(|v| build_poplar(v)).collect::<Vec<_>>()),
-        (TreeKind::Fruit, (0..2).map(|v| build_fruit(v)).collect::<Vec<_>>()),
-        (TreeKind::Bush, (0..2).map(|v| build_bush(v)).collect::<Vec<_>>()),
+        (TreeKind::Lush, (0..4).map(build_lush).collect::<Vec<_>>()),
+        (
+            TreeKind::Poplar,
+            (0..2).map(build_poplar).collect::<Vec<_>>(),
+        ),
+        (TreeKind::Fruit, (0..2).map(build_fruit).collect::<Vec<_>>()),
+        (TreeKind::Bush, (0..2).map(build_bush).collect::<Vec<_>>()),
     ];
 
     let mut chunks: HashMap<(i32, i32), MeshBuilder> = HashMap::new();
 
     for tree in &plan.trees {
+        // Keep the procedural low-poly greenery inside the city plateau; the surrounding
+        // island is forested with the donor's Blender trees (see `island::environment`).
+        if tree.pos.x.abs() > 262.0 || tree.pos.y < -205.0 || tree.pos.y > 205.0 {
+            continue;
+        }
         let proto = protos
             .iter()
             .find(|(k, _)| *k == tree.kind)
@@ -41,7 +50,9 @@ pub fn spawn_vegetation(
             .unwrap_or(&protos[0].1[0]);
 
         // Deterministic pseudo-random yaw from the position bits.
-        let h = tree.pos.x.to_bits() ^ tree.pos.y.to_bits().rotate_left(13) ^ ((tree.variant as u32) << 7);
+        let h = tree.pos.x.to_bits()
+            ^ tree.pos.y.to_bits().rotate_left(13)
+            ^ ((tree.variant as u32) << 7);
         let yaw = (h % 6283) as f32 / 1000.0;
         let scale = tree.scale;
         let y = match tree.kind {
@@ -57,7 +68,10 @@ pub fn spawn_vegetation(
             (tree.pos.x / CHUNK_SIZE).floor() as i32,
             (tree.pos.y / CHUNK_SIZE).floor() as i32,
         );
-        chunks.entry(key).or_default().append_transformed(proto, mat);
+        chunks
+            .entry(key)
+            .or_default()
+            .append_transformed(proto, mat);
     }
 
     for ((cx, cz), chunk) in chunks {
@@ -68,6 +82,7 @@ pub fn spawn_vegetation(
             Name::new(format!("Trees_{cx}_{cz}")),
             Mesh3d(meshes.add(chunk.build())),
             MeshMaterial3d(mats.matte.clone()),
+            ChildOf(root.0),
         ));
     }
 }
@@ -100,10 +115,26 @@ fn build_lush(variant: u8) -> MeshBuilder {
         _ => 3.3,
     };
     b.add_frustum(Vec3::ZERO, 0.5, 0.34, 0.5, 9, trunk_dark, true);
-    b.add_frustum(Vec3::new(0.0, 0.45, 0.0), 0.32, 0.2, trunk_h, 9, trunk, true);
+    b.add_frustum(
+        Vec3::new(0.0, 0.45, 0.0),
+        0.32,
+        0.2,
+        trunk_h,
+        9,
+        trunk,
+        true,
+    );
     // Two main boughs.
     let bough = mix(trunk, trunk_dark, 0.35);
-    b.add_frustum(Vec3::new(0.0, trunk_h - 0.25, 0.0), 0.19, 0.1, 1.7, 7, bough, true);
+    b.add_frustum(
+        Vec3::new(0.0, trunk_h - 0.25, 0.0),
+        0.19,
+        0.1,
+        1.7,
+        7,
+        bough,
+        true,
+    );
     // Blobs: (x, y, z, rx, ry, rz, shade_mix)
     let blobs: &[(f32, f32, f32, f32, f32, f32)] = match v {
         0 => &[
@@ -159,7 +190,11 @@ fn build_poplar(variant: u8) -> MeshBuilder {
     let mut b = MeshBuilder::new();
     let (c_bot, c_top) = leaf_palette(TreeKind::Poplar);
     let v = variant % 2;
-    let (k, seed) = if v == 0 { (1.0f32, 211u32) } else { (0.86, 307) };
+    let (k, seed) = if v == 0 {
+        (1.0f32, 211u32)
+    } else {
+        (0.86, 307)
+    };
     let c_top = shade(c_top, 0.95);
 
     b.add_frustum(Vec3::ZERO, 0.32, 0.26, 0.35, 8, TRUNK_DARK, true);
@@ -236,8 +271,16 @@ fn build_fruit(variant: u8) -> MeshBuilder {
         let lon = rng.range(0.0, TAU);
         let cl = (1.0 - lat * lat).max(0.0).sqrt();
         let r = rng.range(0.92, 1.06);
-        let c = if rng.chance(0.5) { fruit_col } else { fruit_col2 };
-        let p = Vec3::new(cl * lon.cos() * 1.72 * k * r, (3.05 + lat * 1.42) * k, cl * lon.sin() * 1.72 * k * r);
+        let c = if rng.chance(0.5) {
+            fruit_col
+        } else {
+            fruit_col2
+        };
+        let p = Vec3::new(
+            cl * lon.cos() * 1.72 * k * r,
+            (3.05 + lat * 1.42) * k,
+            cl * lon.sin() * 1.72 * k * r,
+        );
         b.add_octahedron(p, 0.115, 0.12, c);
     }
     b

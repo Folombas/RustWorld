@@ -15,8 +15,6 @@ pub const DEFAULT_SEED: u64 = 0x5257_5553_5457_4F52; // "RWUSTWOR"
 // ---------------------------------------------------------------------------
 // World dimensions (1 unit = 1 metre, +X = east, +Z = south, +Y = up)
 // ---------------------------------------------------------------------------
-pub const GROUND_HALF_X: f32 = 1500.0;
-pub const GROUND_HALF_Z: f32 = 1400.0;
 
 pub const RIVER_HALF_WIDTH: f32 = 12.5;
 pub const RIVER_WATER_Y: f32 = -0.55;
@@ -29,9 +27,7 @@ pub const PROMENADE_GAP: f32 = 2.0;
 pub const PROMENADE_WIDTH: f32 = 6.5;
 
 // Sky & camera
-pub const SKY_RADIUS: f32 = 4200.0;
 pub const CAMERA_NEAR: f32 = 0.3;
-pub const CAMERA_FAR: f32 = 9000.0;
 
 // ---------------------------------------------------------------------------
 // Time of day

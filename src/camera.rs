@@ -11,16 +11,21 @@
 //!
 //! The sky dome is a child of the camera so it always surrounds the viewer.
 
-use bevy::core_pipeline::tonemapping::Tonemapping;
-use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll};
-use bevy::light::{NotShadowCaster, NotShadowReceiver};
-use bevy::pbr::FogFalloff;
-use bevy::prelude::*;
+use bevy::{
+    anti_alias::taa::TemporalAntiAliasing,
+    camera::Exposure,
+    core_pipeline::tonemapping::Tonemapping,
+    input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll},
+    light::AtmosphereEnvironmentMapLight,
+    pbr::{AtmosphereSettings, ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel},
+    post_process::bloom::Bloom,
+    prelude::*,
+};
 
 use crate::config::*;
 use crate::dev::DevOptions;
-use crate::env::lighting::camera_bloom;
-use crate::env::sky::{build_sky_sphere, SkyHandle};
+use crate::island::{CITY_X, CITY_Z};
+use crate::state::GameState;
 
 #[derive(Resource, Clone, Debug)]
 pub struct CameraRig {
@@ -37,10 +42,10 @@ pub struct CameraRig {
 impl Default for CameraRig {
     fn default() -> Self {
         Self {
-            focus: Vec3::new(0.0, 5.0, -72.0),
-            yaw: 0.38,
-            pitch: 0.40,
-            distance: 150.0,
+            focus: Vec3::new(CITY_X, 4.0, CITY_Z + 10.0),
+            yaw: 3.55,
+            pitch: 0.48,
+            distance: 330.0,
             auto_orbit: false,
             locked: false,
             fov_deg: 55.0,
@@ -51,7 +56,8 @@ impl Default for CameraRig {
 impl CameraRig {
     pub fn eye(&self) -> Vec3 {
         let cp = self.pitch.cos();
-        let offset = Vec3::new(cp * self.yaw.sin(), self.pitch.sin(), cp * self.yaw.cos()) * self.distance;
+        let offset =
+            Vec3::new(cp * self.yaw.sin(), self.pitch.sin(), cp * self.yaw.cos()) * self.distance;
         self.focus + offset
     }
 }
@@ -65,7 +71,11 @@ impl Plugin for CameraPlugin {
     }
 }
 
-fn setup_camera(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, sky: Res<SkyHandle>, opts: Res<DevOptions>) {
+fn setup_camera(
+    mut commands: Commands,
+    opts: Res<DevOptions>,
+    state: Res<State<GameState>>,
+) {
     let mut rig = CameraRig::default();
     if let Some(look) = opts.look {
         rig.focus = look;
@@ -91,46 +101,45 @@ fn setup_camera(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, sky: R
     if opts.auto_orbit && !rig.locked {
         rig.auto_orbit = true;
     }
+    // The initial OnEnter(Menu) transition happens before Startup, so the
+    // "attract mode" orbit for a menu start is enabled here.
+    if *state.get() == GameState::Menu && !rig.locked {
+        rig.auto_orbit = true;
+    }
     let eye = rig.eye();
     let tf = Transform::from_translation(eye).looking_at(rig.focus, Vec3::Y);
     let fov = rig.fov_deg.to_radians();
 
-    let sky_mesh = meshes.add(build_sky_sphere(SKY_RADIUS));
-    let sky_mat = sky.0.clone();
-
-    commands
-        .spawn((
-            Name::new("MainCamera"),
-            Camera3d::default(),
-            Camera {
-                clear_color: ClearColorConfig::Custom(Color::srgb(0.02, 0.03, 0.05)),
-                ..default()
-            },
-            Projection::Perspective(PerspectiveProjection {
-                fov,
-                near: CAMERA_NEAR,
-                far: CAMERA_FAR,
-                ..default()
-            }),
-            Tonemapping::TonyMcMapface,
-            camera_bloom(),
-            DistanceFog {
-                color: Color::srgb(0.74, 0.83, 0.92),
-                directional_light_color: Color::srgb(1.0, 0.95, 0.85),
-                directional_light_exponent: 10.0,
-                falloff: FogFalloff::ExponentialSquared { density: 0.0005 },
-            },
-            tf,
-        ))
-        .with_children(|parent| {
-            parent.spawn((
-                Name::new("SkyDome"),
-                Mesh3d(sky_mesh),
-                MeshMaterial3d(sky_mat),
-                NotShadowCaster,
-                NotShadowReceiver,
-            ));
-        });
+    commands.spawn((
+        Name::new("MainCamera"),
+        Camera3d::default(),
+        Camera {
+            clear_color: ClearColorConfig::Custom(Color::srgb(0.02, 0.03, 0.05)),
+            ..default()
+        },
+        Projection::Perspective(PerspectiveProjection {
+            fov,
+            near: CAMERA_NEAR,
+            far: 20_000.0,
+            ..default()
+        }),
+        // Physical atmosphere, sunlight in lux and filmic tone mapping (same look as
+        // the donor project): real sky gradient, aerial haze, sun disk and IBL.
+        AtmosphereSettings::default(),
+        AtmosphereEnvironmentMapLight::default(),
+        Exposure::SUNLIGHT,
+        Tonemapping::AgX,
+        Bloom::NATURAL,
+        ScreenSpaceAmbientOcclusion {
+            radius: 1.6,
+            // Medium (8 samples) is enough with TAA and saves GPU time.
+            quality_level: ScreenSpaceAmbientOcclusionQualityLevel::Medium,
+            ..default()
+        },
+        Msaa::Off,
+        TemporalAntiAliasing::default(),
+        tf,
+    ));
 
     commands.insert_resource(rig);
 }
@@ -141,6 +150,7 @@ fn camera_input(
     buttons: Res<ButtonInput<MouseButton>>,
     motion: Res<AccumulatedMouseMotion>,
     scroll: Res<AccumulatedMouseScroll>,
+    state: Res<State<GameState>>,
     mut rig: ResMut<CameraRig>,
 ) {
     if rig.locked {
@@ -148,69 +158,84 @@ fn camera_input(
     }
     let dt = time.delta_secs().min(0.1);
 
-    // Right mouse drag orbits around the focus.
-    if buttons.pressed(MouseButton::Right) {
-        let d = motion.delta;
-        rig.yaw -= d.x * 0.0032;
-        rig.pitch = (rig.pitch - d.y * 0.0032).clamp(0.05, 1.5);
+    // Manual control is only available while playing; in the menu the camera
+    // just keeps its slow automatic orbit.
+    if *state.get() == GameState::Playing {
+        // Right mouse drag orbits around the focus.
+        if buttons.pressed(MouseButton::Right) {
+            let d = motion.delta;
+            rig.yaw -= d.x * 0.0032;
+            rig.pitch = (rig.pitch - d.y * 0.0032).clamp(0.05, 1.5);
+        }
+
+        // Wheel zoom.
+        if scroll.delta.y.abs() > 0.001 {
+            rig.distance = (rig.distance * (1.0 - scroll.delta.y * 0.0013)).clamp(10.0, 1100.0);
+        }
+
+        // Rotation with Q / E (and Left / Right arrows).
+        let rot_speed = 1.1;
+        if keys.pressed(KeyCode::KeyQ) || keys.pressed(KeyCode::ArrowLeft) {
+            rig.yaw += rot_speed * dt;
+        }
+        if keys.pressed(KeyCode::KeyE) || keys.pressed(KeyCode::ArrowRight) {
+            rig.yaw -= rot_speed * dt;
+        }
+
+        // Pan across the ground with WASD / arrow keys.
+        let mut move_dir = Vec2::ZERO;
+        if keys.pressed(KeyCode::KeyW) || keys.pressed(KeyCode::ArrowUp) {
+            move_dir.y -= 1.0; // "forward" is negative local Z rotated by yaw
+        }
+        if keys.pressed(KeyCode::KeyS) || keys.pressed(KeyCode::ArrowDown) {
+            move_dir.y += 1.0;
+        }
+        if keys.pressed(KeyCode::KeyA) {
+            move_dir.x -= 1.0;
+        }
+        if keys.pressed(KeyCode::KeyD) {
+            move_dir.x += 1.0;
+        }
+        if move_dir != Vec2::ZERO {
+            let dir = move_dir.normalize();
+            // Camera forward projected on the ground.
+            let fwd = Vec3::new(-rig.yaw.sin(), 0.0, -rig.yaw.cos());
+            let right = Vec3::new(rig.yaw.cos(), 0.0, -rig.yaw.sin());
+            let speed = rig.distance
+                * 0.5
+                * if keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight) {
+                    2.6
+                } else {
+                    1.0
+                };
+            rig.focus += (fwd * -dir.y + right * dir.x) * speed * dt;
+            // Keep the focus inside the city bounds.
+            rig.focus.x = rig.focus.x.clamp(-430.0, 430.0);
+            rig.focus.z = rig.focus.z.clamp(-400.0, 440.0);
+            rig.focus.y = rig.focus.y.clamp(-8.0, 90.0);
+        }
+
+        if keys.just_pressed(KeyCode::KeyR) {
+            let preserve_lock = rig.locked;
+            *rig = CameraRig::default();
+            rig.locked = preserve_lock;
+        }
+
+        if keys.just_pressed(KeyCode::Space) {
+            rig.auto_orbit = !rig.auto_orbit;
+        }
     }
 
-    // Wheel zoom.
-    if scroll.delta.y.abs() > 0.001 {
-        rig.distance = (rig.distance * (1.0 - scroll.delta.y * 0.0013)).clamp(10.0, 820.0);
-    }
-
-    // Rotation with Q / E (and Left / Right arrows).
-    let rot_speed = 1.1;
-    if keys.pressed(KeyCode::KeyQ) || keys.pressed(KeyCode::ArrowLeft) {
-        rig.yaw += rot_speed * dt;
-    }
-    if keys.pressed(KeyCode::KeyE) || keys.pressed(KeyCode::ArrowRight) {
-        rig.yaw -= rot_speed * dt;
-    }
-
-    // Pan across the ground with WASD / arrow keys.
-    let mut move_dir = Vec2::ZERO;
-    if keys.pressed(KeyCode::KeyW) || keys.pressed(KeyCode::ArrowUp) {
-        move_dir.y -= 1.0; // "forward" is negative local Z rotated by yaw
-    }
-    if keys.pressed(KeyCode::KeyS) || keys.pressed(KeyCode::ArrowDown) {
-        move_dir.y += 1.0;
-    }
-    if keys.pressed(KeyCode::KeyA) {
-        move_dir.x -= 1.0;
-    }
-    if keys.pressed(KeyCode::KeyD) {
-        move_dir.x += 1.0;
-    }
-    if move_dir != Vec2::ZERO {
-        let dir = move_dir.normalize();
-        // Camera forward projected on the ground.
-        let fwd = Vec3::new(-rig.yaw.sin(), 0.0, -rig.yaw.cos());
-        let right = Vec3::new(rig.yaw.cos(), 0.0, -rig.yaw.sin());
-        let speed = rig.distance * 0.5 * if keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight) { 2.6 } else { 1.0 };
-        rig.focus += (fwd * -dir.y + right * dir.x) * speed * dt;
-        // Keep the focus inside the city bounds.
-        rig.focus.x = rig.focus.x.clamp(-420.0, 420.0);
-        rig.focus.z = rig.focus.z.clamp(-380.0, 380.0);
-        rig.focus.y = rig.focus.y.clamp(0.0, 60.0);
-    }
-    // Vertical focus adjustment with F / C? (not required) — keep the focus near the ground.
-    if keys.just_pressed(KeyCode::KeyR) {
-        let preserve_lock = rig.locked;
-        *rig = CameraRig::default();
-        rig.locked = preserve_lock;
-    }
-
-    if keys.just_pressed(KeyCode::Space) {
-        rig.auto_orbit = !rig.auto_orbit;
-    }
     if rig.auto_orbit {
         rig.yaw += 0.055 * dt;
     }
 }
 
-fn apply_camera(rig: Res<CameraRig>, mut cam_q: Query<(&mut Transform, &mut Projection), With<Camera3d>>) {
+#[allow(clippy::too_many_arguments)]
+fn apply_camera(
+    rig: Res<CameraRig>,
+    mut cam_q: Query<(&mut Transform, &mut Projection), With<Camera3d>>,
+) {
     let Ok((mut tf, mut proj)) = cam_q.single_mut() else {
         return;
     };

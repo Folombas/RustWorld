@@ -35,6 +35,8 @@ const ORCHARD_Z: f32 = 92.0;
 
 const CITY_X0: f32 = -258.0;
 const CITY_X1: f32 = 258.0;
+/// Half-length of the city river reach (matches the stone quays).
+const RIVER_CITY_HALF_X: f32 = 264.0;
 
 const BRIDGE_XS: [f32; 3] = [WEST_AVE_X, 0.0, EAST_AVE_X];
 
@@ -128,8 +130,24 @@ impl PlanBuilder {
     // Low level helpers
     // -----------------------------------------------------------------------
 
-    fn add_road(&mut self, ax: f32, az: f32, bx: f32, bz: f32, width: f32, kind: RoadKind, sidewalk: f32) -> usize {
-        let spec = RoadSpec { a: vec2(ax, az), b: vec2(bx, bz), width, kind, sidewalk };
+    #[allow(clippy::too_many_arguments)]
+    fn add_road(
+        &mut self,
+        ax: f32,
+        az: f32,
+        bx: f32,
+        bz: f32,
+        width: f32,
+        kind: RoadKind,
+        sidewalk: f32,
+    ) -> usize {
+        let spec = RoadSpec {
+            a: vec2(ax, az),
+            b: vec2(bx, bz),
+            width,
+            kind,
+            sidewalk,
+        };
         let band = spec.band();
         self.occ.reserve_rect(band);
         self.road_bands.push(band);
@@ -149,12 +167,20 @@ impl PlanBuilder {
 
     fn add_plaza_disc(&mut self, center: Vec2, radius: f32, kind: PlazaKind) {
         self.occ.reserve_circle(center, radius);
-        self.plan.plazas.push(PlazaSpec::Disc { center, radius, kind });
+        self.plan.plazas.push(PlazaSpec::Disc {
+            center,
+            radius,
+            kind,
+        });
     }
 
     fn add_lamp(&mut self, pos: Vec2, kind: LampKind, casts_light: bool) {
         self.occ.reserve_circle(pos, 0.4);
-        self.plan.lamps.push(LampSpec { pos, kind, casts_light });
+        self.plan.lamps.push(LampSpec {
+            pos,
+            kind,
+            casts_light,
+        });
     }
 
     fn add_bench(&mut self, pos: Vec2, yaw: f32) {
@@ -164,7 +190,9 @@ impl PlanBuilder {
 
     fn add_fountain(&mut self, pos: Vec2, radius: f32, tiers: u8) {
         self.occ.reserve_circle(pos, radius + 0.5);
-        self.plan.fountains.push(FountainSpec { pos, radius, tiers });
+        self.plan
+            .fountains
+            .push(FountainSpec { pos, radius, tiers });
     }
 
     fn add_bed(&mut self, pos: Vec2, yaw: f32, shape: BedShape, palette: usize, rim: bool) {
@@ -174,12 +202,19 @@ impl PlanBuilder {
                 let (s, c) = yaw.sin_cos();
                 let hx = (c.abs() * w + s.abs() * d) * 0.5 + 0.3;
                 let hz = (s.abs() * w + c.abs() * d) * 0.5 + 0.3;
-                self.occ.reserve_rect(Rect::from_corners(pos - vec2(hx, hz), pos + vec2(hx, hz)));
+                self.occ
+                    .reserve_rect(Rect::from_corners(pos - vec2(hx, hz), pos + vec2(hx, hz)));
             }
             BedShape::Round { r } => self.occ.reserve_circle(pos, r + 0.3),
             BedShape::Ring { outer, .. } => self.occ.reserve_circle(pos, outer + 0.3),
         }
-        self.plan.flower_beds.push(FlowerBedSpec { pos, yaw, shape, palette, rim });
+        self.plan.flower_beds.push(FlowerBedSpec {
+            pos,
+            yaw,
+            shape,
+            palette,
+            rim,
+        });
     }
 
     fn add_planter(&mut self, pos: Vec2, r: f32, kind: TreeKind, scale: f32, palette: usize) {
@@ -190,10 +225,22 @@ impl PlanBuilder {
 
     fn add_tree(&mut self, pos: Vec2, kind: TreeKind, scale: f32, variant: u8) {
         self.occ.reserve_circle(pos, 1.2 * scale);
-        self.plan.trees.push(TreeSpec { pos, kind, scale, variant });
+        self.plan.trees.push(TreeSpec {
+            pos,
+            kind,
+            scale,
+            variant,
+        });
     }
 
-    fn add_tree_checked(&mut self, pos: Vec2, kind: TreeKind, scale: f32, variant: u8, margin: f32) -> bool {
+    fn add_tree_checked(
+        &mut self,
+        pos: Vec2,
+        kind: TreeKind,
+        scale: f32,
+        variant: u8,
+        margin: f32,
+    ) -> bool {
         if self.occ.is_free(pos, margin) {
             self.add_tree(pos, kind, scale, variant);
             true
@@ -208,7 +255,13 @@ impl PlanBuilder {
 
     fn add_hedge(&mut self, a: Vec2, b: Vec2, height: f32, width: f32, color: Color) {
         self.occ.reserve_ribbon(vec![a, b], width * 0.5 + 0.25);
-        self.plan.hedges.push(HedgeSpec { a, b, height, width, color });
+        self.plan.hedges.push(HedgeSpec {
+            a,
+            b,
+            height,
+            width,
+            color,
+        });
     }
 
     fn add_lawn_bed(&mut self, r: Rect) {
@@ -218,8 +271,10 @@ impl PlanBuilder {
 
     fn add_building(&mut self, spec: BuildingSpec, margin: f32) {
         let fp = spec.footprint();
-        self.occ
-            .reserve_rect(Rect::from_corners(fp.min - Vec2::splat(margin), fp.max + Vec2::splat(margin)));
+        self.occ.reserve_rect(Rect::from_corners(
+            fp.min - Vec2::splat(margin),
+            fp.max + Vec2::splat(margin),
+        ));
         self.plan.buildings.push(spec);
     }
 
@@ -269,11 +324,11 @@ impl PlanBuilder {
         }
         self.occ.reserve_ribbon(center_pts, RIVER_HALF_WIDTH + 0.4);
 
-        // Riverside promenades on both banks.
+        // Riverside promenades on both banks, limited to the city's reach.
         for side in [-1.0f32, 1.0f32] {
             let pts = river_bank_polyline(
-                -RIVER_RENDER_X,
-                RIVER_RENDER_X,
+                -RIVER_CITY_HALF_X,
+                RIVER_CITY_HALF_X,
                 5.0,
                 side,
                 PROMENADE_GAP + PROMENADE_WIDTH * 0.5,
@@ -319,7 +374,13 @@ impl PlanBuilder {
                     let p = river_offset_point(x, side * (RIVER_HALF_WIDTH + 14.3));
                     let t = river_tangent(x);
                     let pal = self.rng.range_i32(0, 5) as usize;
-                    self.add_bed(p, yaw_x_along(t), BedShape::Rect { w: 7.4, d: 2.6 }, pal, true);
+                    self.add_bed(
+                        p,
+                        yaw_x_along(t),
+                        BedShape::Rect { w: 7.4, d: 2.6 },
+                        pal,
+                        true,
+                    );
                 }
                 x += 46.0;
             }
@@ -332,31 +393,151 @@ impl PlanBuilder {
 
     fn phase_roads(&mut self) {
         // East-west main streets.
-        self.add_road(CITY_X0 - 4.0, EMB_N_Z, CITY_X1 + 4.0, EMB_N_Z, 9.0, RoadKind::Asphalt, 3.0);
-        self.add_road(CITY_X0 - 4.0, EMB_S_Z, CITY_X1 + 4.0, EMB_S_Z, 9.0, RoadKind::Asphalt, 3.0);
+        self.add_road(
+            CITY_X0 - 4.0,
+            EMB_N_Z,
+            CITY_X1 + 4.0,
+            EMB_N_Z,
+            9.0,
+            RoadKind::Asphalt,
+            3.0,
+        );
+        self.add_road(
+            CITY_X0 - 4.0,
+            EMB_S_Z,
+            CITY_X1 + 4.0,
+            EMB_S_Z,
+            9.0,
+            RoadKind::Asphalt,
+            3.0,
+        );
         // Upper Street stops at both sides of the Manor / main square axis.
-        self.add_road(CITY_X0 - 4.0, UPPER_Z, -44.0, UPPER_Z, 9.0, RoadKind::Asphalt, 3.5);
-        self.add_road(44.0, UPPER_Z, CITY_X1 + 4.0, UPPER_Z, 9.0, RoadKind::Asphalt, 3.5);
-        self.add_road(CITY_X0 - 4.0, SOUTH_PARK_Z, CITY_X1 + 4.0, SOUTH_PARK_Z, 9.0, RoadKind::Asphalt, 3.0);
+        self.add_road(
+            CITY_X0 - 4.0,
+            UPPER_Z,
+            -44.0,
+            UPPER_Z,
+            9.0,
+            RoadKind::Asphalt,
+            3.5,
+        );
+        self.add_road(
+            44.0,
+            UPPER_Z,
+            CITY_X1 + 4.0,
+            UPPER_Z,
+            9.0,
+            RoadKind::Asphalt,
+            3.5,
+        );
+        self.add_road(
+            CITY_X0 - 4.0,
+            SOUTH_PARK_Z,
+            CITY_X1 + 4.0,
+            SOUTH_PARK_Z,
+            9.0,
+            RoadKind::Asphalt,
+            3.0,
+        );
 
         // West Avenue (split by its bridge).
         let (wz0, wz1) = bridge_span(WEST_AVE_X);
-        self.add_road(WEST_AVE_X, -200.0, WEST_AVE_X, wz0 + 0.3, 10.0, RoadKind::Asphalt, 3.5);
-        self.add_road(WEST_AVE_X, wz1 - 0.3, WEST_AVE_X, 200.0, 10.0, RoadKind::Asphalt, 3.5);
+        self.add_road(
+            WEST_AVE_X,
+            -200.0,
+            WEST_AVE_X,
+            wz0 + 0.3,
+            10.0,
+            RoadKind::Asphalt,
+            3.5,
+        );
+        self.add_road(
+            WEST_AVE_X,
+            wz1 - 0.3,
+            WEST_AVE_X,
+            200.0,
+            10.0,
+            RoadKind::Asphalt,
+            3.5,
+        );
 
         // East Avenue (split by its bridge).
         let (ez0, ez1) = bridge_span(EAST_AVE_X);
-        self.add_road(EAST_AVE_X, UPPER_Z, EAST_AVE_X, ez0 + 0.3, 10.0, RoadKind::Asphalt, 3.5);
-        self.add_road(EAST_AVE_X, ez1 - 0.3, EAST_AVE_X, 200.0, 10.0, RoadKind::Asphalt, 3.5);
+        self.add_road(
+            EAST_AVE_X,
+            UPPER_Z,
+            EAST_AVE_X,
+            ez0 + 0.3,
+            10.0,
+            RoadKind::Asphalt,
+            3.5,
+        );
+        self.add_road(
+            EAST_AVE_X,
+            ez1 - 0.3,
+            EAST_AVE_X,
+            200.0,
+            10.0,
+            RoadKind::Asphalt,
+            3.5,
+        );
 
         // Inner streets.
-        self.add_road(GARDEN_X, UPPER_Z, GARDEN_X, EMB_N_Z, 8.0, RoadKind::Cobble, 2.5);
-        self.add_road(MARKET_X, UPPER_Z, MARKET_X, EMB_N_Z, 10.0, RoadKind::Asphalt, 3.0);
+        self.add_road(
+            GARDEN_X,
+            UPPER_Z,
+            GARDEN_X,
+            EMB_N_Z,
+            8.0,
+            RoadKind::Cobble,
+            2.5,
+        );
+        self.add_road(
+            MARKET_X,
+            UPPER_Z,
+            MARKET_X,
+            EMB_N_Z,
+            10.0,
+            RoadKind::Asphalt,
+            3.0,
+        );
         self.add_road(ROSE_X, UPPER_Z, ROSE_X, EMB_N_Z, 6.0, RoadKind::Cobble, 2.0);
-        self.add_road(BOUNDARY_X, UPPER_Z, BOUNDARY_X, EMB_N_Z, 9.0, RoadKind::Asphalt, 2.5);
-        self.add_road(GARDEN_X, EMB_S_Z, GARDEN_X, SOUTH_PARK_Z, 8.0, RoadKind::Cobble, 2.5);
-        self.add_road(LINDEN_X, EMB_S_Z, LINDEN_X, SOUTH_PARK_Z, 8.0, RoadKind::Cobble, 2.5);
-        self.add_road(GARDEN_X, ORCHARD_Z, LINDEN_X, ORCHARD_Z, 6.0, RoadKind::Cobble, 2.0);
+        self.add_road(
+            BOUNDARY_X,
+            UPPER_Z,
+            BOUNDARY_X,
+            EMB_N_Z,
+            9.0,
+            RoadKind::Asphalt,
+            2.5,
+        );
+        self.add_road(
+            GARDEN_X,
+            EMB_S_Z,
+            GARDEN_X,
+            SOUTH_PARK_Z,
+            8.0,
+            RoadKind::Cobble,
+            2.5,
+        );
+        self.add_road(
+            LINDEN_X,
+            EMB_S_Z,
+            LINDEN_X,
+            SOUTH_PARK_Z,
+            8.0,
+            RoadKind::Cobble,
+            2.5,
+        );
+        self.add_road(
+            GARDEN_X,
+            ORCHARD_Z,
+            LINDEN_X,
+            ORCHARD_Z,
+            6.0,
+            RoadKind::Cobble,
+            2.0,
+        );
 
         // Rural dirt lanes in the western suburb.
         for lane_z in [-96.0f32, -156.0, 96.0, 156.0] {
@@ -378,7 +559,14 @@ impl PlanBuilder {
         ];
         for (x, width, roadway, kind, fracs) in bridges {
             let (z0, z1) = bridge_span(x);
-            let spec = BridgeSpec { x, z0, z1, width, roadway, kind };
+            let spec = BridgeSpec {
+                x,
+                z0,
+                z1,
+                width,
+                roadway,
+                kind,
+            };
             let r = spec.rect();
             self.occ.reserve_rect(r);
             self.bridge_rects.push(r);
@@ -411,7 +599,13 @@ impl PlanBuilder {
             let lawn = rect(lx0, -136.0, lx0 + 24.0, -108.0);
             self.add_lawn_bed(lawn);
             let cx = lx0 + 12.0;
-            self.add_bed(vec2(cx, -122.0), 0.0, BedShape::Round { r: 3.3 }, if sx > 0.0 { 0 } else { 2 }, true);
+            self.add_bed(
+                vec2(cx, -122.0),
+                0.0,
+                BedShape::Round { r: 3.3 },
+                if sx > 0.0 { 0 } else { 2 },
+                true,
+            );
             for tx in [lx0 + 4.2, lx0 + 19.8] {
                 for tz in [-131.8f32, -112.2] {
                     let scale = self.rng.range(0.95, 1.1);
@@ -424,7 +618,13 @@ impl PlanBuilder {
 
         // Beds at the Manor steps (on the plaza).
         for sx in [-1.0f32, 1.0f32] {
-            self.add_bed(vec2(sx * 20.0, -138.0), 0.0, BedShape::Rect { w: 8.0, d: 2.2 }, 3, true);
+            self.add_bed(
+                vec2(sx * 20.0, -138.0),
+                0.0,
+                BedShape::Rect { w: 8.0, d: 2.2 },
+                3,
+                true,
+            );
         }
 
         // Benches around the fountain, facing it.
@@ -445,13 +645,23 @@ impl PlanBuilder {
 
         // South corner parterres between the square and Embankment Street.
         for sx in [-1.0f32, 1.0f32] {
-            let (x0, x1) = if sx > 0.0 { (11.0, 38.0) } else { (-38.0, -11.0) };
+            let (x0, x1) = if sx > 0.0 {
+                (11.0, 38.0)
+            } else {
+                (-38.0, -11.0)
+            };
             let corner = rect(x0, -80.5, x1, -56.5);
             // A formal lawn parterre; trees and beds below stand on it.
             self.add_lawn_bed(corner);
             let cx = (x0 + x1) * 0.5;
             let cz = -68.5;
-            self.add_bed(vec2(cx, cz), 0.0, BedShape::Round { r: 3.2 }, if sx > 0.0 { 3 } else { 1 }, true);
+            self.add_bed(
+                vec2(cx, cz),
+                0.0,
+                BedShape::Round { r: 3.2 },
+                if sx > 0.0 { 3 } else { 1 },
+                true,
+            );
             for tx in [x0 + 4.6, x1 - 4.6] {
                 for tz in [-75.0f32, -62.0] {
                     let scale = self.rng.range(0.95, 1.12);
@@ -478,7 +688,13 @@ impl PlanBuilder {
         // Central flower beds.
         let bed_zs = [-74.5f32, -64.0, -35.0, -25.5];
         for (i, &z) in bed_zs.iter().enumerate() {
-            self.add_bed(vec2(0.0, z), 0.0, BedShape::Rect { w: 2.4, d: 7.2 }, [0, 1, 5, 3][i], true);
+            self.add_bed(
+                vec2(0.0, z),
+                0.0,
+                BedShape::Rect { w: 2.4, d: 7.2 },
+                [0, 1, 5, 3][i],
+                true,
+            );
         }
 
         // Trees in two rows (only on the grass-free segments around the crossing).
@@ -522,19 +738,38 @@ impl PlanBuilder {
 
         // Rotunda (gazebo) with flower ring.
         self.add_rotunda(vec2(0.0, -180.0), 4.3);
-        self.add_bed(vec2(0.0, -180.0), 0.0, BedShape::Ring { inner: 5.75, outer: 6.6 }, 1, false);
+        self.add_bed(
+            vec2(0.0, -180.0),
+            0.0,
+            BedShape::Ring {
+                inner: 5.75,
+                outer: 6.6,
+            },
+            1,
+            false,
+        );
 
         // Four parterre lawns with oval beds and trees.
         let palettes = [0usize, 3, 1, 2];
         let mut pi = 0;
         for sx in [-1.0f32, 1.0f32] {
             for (z0, z1) in [(-194.0f32, -185.0f32), (-175.0, -163.0)] {
-                let (x0, x1) = if sx > 0.0 { (14.0, 52.0) } else { (-52.0, -14.0) };
+                let (x0, x1) = if sx > 0.0 {
+                    (14.0, 52.0)
+                } else {
+                    (-52.0, -14.0)
+                };
                 let lawn = rect(x0, z0, x1, z1);
                 self.occ.reserve_rect(lawn);
                 let cx = (x0 + x1) * 0.5;
                 let cz = (z0 + z1) * 0.5;
-                self.add_bed(vec2(cx, cz), 0.0, BedShape::Rect { w: 12.0, d: 3.4 }, palettes[pi % 4], true);
+                self.add_bed(
+                    vec2(cx, cz),
+                    0.0,
+                    BedShape::Rect { w: 12.0, d: 3.4 },
+                    palettes[pi % 4],
+                    true,
+                );
                 pi += 1;
                 for tx in [x0 + 2.6, x1 - 2.6] {
                     let scale = self.rng.range(1.0, 1.15);
@@ -561,7 +796,13 @@ impl PlanBuilder {
             let (a, b) = if sx > 0.0 { (3.4, 58.6) } else { (-58.6, -3.4) };
             self.add_hedge(vec2(a, -195.6), vec2(b, -195.6), 1.15, 0.9, HEDGE);
             self.add_hedge(vec2(a, -160.5), vec2(b, -160.5), 1.15, 0.9, HEDGE);
-            self.add_hedge(vec2(sx * 59.6, -194.0), vec2(sx * 59.6, -161.2), 1.15, 0.9, HEDGE);
+            self.add_hedge(
+                vec2(sx * 59.6, -194.0),
+                vec2(sx * 59.6, -161.2),
+                1.15,
+                0.9,
+                HEDGE,
+            );
         }
     }
 
@@ -575,7 +816,16 @@ impl PlanBuilder {
 
         self.add_plaza_disc(c, 13.6, PlazaKind::Park);
         self.add_fountain(c, 5.2, 2);
-        self.add_bed(c, 0.0, BedShape::Ring { inner: 5.8, outer: 6.9 }, 4, false);
+        self.add_bed(
+            c,
+            0.0,
+            BedShape::Ring {
+                inner: 5.8,
+                outer: 6.9,
+            },
+            4,
+            false,
+        );
 
         // Ring path.
         let ring: Vec<Vec2> = (0..=48)
@@ -598,15 +848,30 @@ impl PlanBuilder {
             let radial = vec2(a.cos(), a.sin());
             let p = c + radial * 30.0;
             let tangent = vec2(-a.sin(), a.cos());
-            self.add_bed(p, yaw_x_along(tangent), BedShape::Rect { w: 9.0, d: 5.6 }, [0, 2, 3, 1][k], true);
+            self.add_bed(
+                p,
+                yaw_x_along(tangent),
+                BedShape::Rect { w: 9.0, d: 5.6 },
+                [0, 2, 3, 1][k],
+                true,
+            );
         }
 
         // Lamps on the ring and along the radial paths.
         for k in 0..8 {
             let a = (22.5 + k as f32 * 45.0).to_radians();
-            self.add_lamp(c + vec2(19.6 * a.cos(), 19.6 * a.sin()), LampKind::Park, true);
+            self.add_lamp(
+                c + vec2(19.6 * a.cos(), 19.6 * a.sin()),
+                LampKind::Park,
+                true,
+            );
         }
-        for d in [vec2(0.0, -30.0), vec2(0.0, 30.0), vec2(-30.0, 0.0), vec2(30.0, 0.0)] {
+        for d in [
+            vec2(0.0, -30.0),
+            vec2(0.0, 30.0),
+            vec2(-30.0, 0.0),
+            vec2(30.0, 0.0),
+        ] {
             self.add_lamp(c + d, LampKind::Park, true);
         }
 
@@ -621,7 +886,11 @@ impl PlanBuilder {
         for k in 0..8 {
             let a = (22.5 + k as f32 * 45.0).to_radians();
             let p = c + vec2(24.5 * a.cos(), 24.5 * a.sin());
-            let kind = if k % 3 == 1 { TreeKind::Poplar } else { TreeKind::Lush };
+            let kind = if k % 3 == 1 {
+                TreeKind::Poplar
+            } else {
+                TreeKind::Lush
+            };
             let scale = self.rng.range(1.0, 1.2);
             let variant = self.rng.range_i32(0, tree_variant_count(kind) as i32 - 1) as u8;
             self.add_tree_checked(p, kind, scale, variant, 1.6);
@@ -672,7 +941,11 @@ impl PlanBuilder {
         for k in 0..8 {
             let a = (22.5 + k as f32 * 45.0).to_radians();
             let p = c + vec2(20.8 * a.cos(), 20.8 * a.sin());
-            let kind = if k % 4 == 2 { TreeKind::Poplar } else { TreeKind::Lush };
+            let kind = if k % 4 == 2 {
+                TreeKind::Poplar
+            } else {
+                TreeKind::Lush
+            };
             let scale = self.rng.range(0.92, 1.1);
             let variant = self.rng.range_i32(0, tree_variant_count(kind) as i32 - 1) as u8;
             self.add_tree_checked(p, kind, scale, variant, 1.5);
@@ -738,12 +1011,19 @@ impl PlanBuilder {
 
     fn phase_historic_blocks(&mut self) {
         const WALLS: [u32; 10] = [
-            0xF2E3C2, 0xE9C9A0, 0xE3B778, 0xB9CDB0, 0xD9A8A0, 0xAFCFE0, 0xD98F6A, 0xF5F0E6, 0xE6D28A,
-            0xC7B6D9,
+            0xF2E3C2, 0xE9C9A0, 0xE3B778, 0xB9CDB0, 0xD9A8A0, 0xAFCFE0, 0xD98F6A, 0xF5F0E6,
+            0xE6D28A, 0xC7B6D9,
         ];
         const ROOFS: [u32; 5] = [0xB5533C, 0x8C4A3A, 0x4F5D6B, 0x5C4636, 0x3F5A57];
 
-        let std_opts = || RowOpts { min_w: 10.5, max_w: 15.5, floors_min: 2, floors_max: 4, depth: 12.0, gap: 0.0 };
+        let std_opts = || RowOpts {
+            min_w: 10.5,
+            max_w: 15.5,
+            floors_min: 2,
+            floors_max: 4,
+            depth: 12.0,
+            gap: 0.0,
+        };
 
         // H1a: between West Avenue and Rose Lane.
         let h1a = rect(-151.5, -132.0, -114.0, -59.5);
@@ -753,7 +1033,12 @@ impl PlanBuilder {
         for side in [Facing::East, Facing::West] {
             self.fill_row(h1a, side, 12.0, 12.0, &std_opts(), &WALLS, &ROOFS);
         }
-        self.courtyards.push(rect(h1a.min.x + 12.0, h1a.min.y + 12.0, h1a.max.x - 12.0, h1a.max.y - 12.0));
+        self.courtyards.push(rect(
+            h1a.min.x + 12.0,
+            h1a.min.y + 12.0,
+            h1a.max.x - 12.0,
+            h1a.max.y - 12.0,
+        ));
 
         // H1b: between Rose Lane and Garden Street.
         let h1b = rect(-104.0, -132.0, -72.5, -59.5);
@@ -763,41 +1048,75 @@ impl PlanBuilder {
         for side in [Facing::East, Facing::West] {
             self.fill_row(h1b, side, 12.0, 12.0, &std_opts(), &WALLS, &ROOFS);
         }
-        self.courtyards.push(rect(h1b.min.x + 12.0, h1b.min.y + 12.0, h1b.max.x - 12.0, h1b.max.y - 12.0));
+        self.courtyards.push(rect(
+            h1b.min.x + 12.0,
+            h1b.min.y + 12.0,
+            h1b.max.x - 12.0,
+            h1b.max.y - 12.0,
+        ));
 
         // H2: row facing the main square (east).
         let h2 = rect(-52.0, -128.5, -40.0, -88.5);
-        let h2_opts = RowOpts { min_w: 10.5, max_w: 14.5, floors_min: 2, floors_max: 4, depth: 12.0, gap: 0.0 };
+        let h2_opts = RowOpts {
+            min_w: 10.5,
+            max_w: 14.5,
+            floors_min: 2,
+            floors_max: 4,
+            depth: 12.0,
+            gap: 0.0,
+        };
         self.fill_row(h2, Facing::East, 0.0, 0.0, &h2_opts, &WALLS, &ROOFS);
 
         // S2: south bank block between Embankment St and Orchard Lane.
         let s2 = rect(-59.5, 55.5, 49.5, 87.0);
-        let s_opts = RowOpts { min_w: 12.0, max_w: 17.0, floors_min: 2, floors_max: 4, depth: 12.0, gap: 0.0 };
+        let s_opts = RowOpts {
+            min_w: 12.0,
+            max_w: 17.0,
+            floors_min: 2,
+            floors_max: 4,
+            depth: 12.0,
+            gap: 0.0,
+        };
         for side in [Facing::North, Facing::South] {
             self.fill_row(s2, side, 0.0, 0.0, &s_opts, &WALLS, &ROOFS);
         }
-        self.courtyards.push(rect(s2.min.x, s2.min.y + 12.0, s2.max.x, s2.max.y - 12.0));
+        self.courtyards
+            .push(rect(s2.min.x, s2.min.y + 12.0, s2.max.x, s2.max.y - 12.0));
 
         // S3: block between Orchard Lane and South Park Road.
         let s3 = rect(-59.5, 97.0, 49.5, 128.5);
         for side in [Facing::North, Facing::South] {
             self.fill_row(s3, side, 0.0, 0.0, &s_opts, &WALLS, &ROOFS);
         }
-        self.courtyards.push(rect(s3.min.x, s3.min.y + 12.0, s3.max.x, s3.max.y - 12.0));
+        self.courtyards
+            .push(rect(s3.min.x, s3.min.y + 12.0, s3.max.x, s3.max.y - 12.0));
 
         // S4: block between Linden Street and East Avenue.
         let s4 = rect(62.5, 55.5, 119.5, 128.5);
-        let s4_opts = RowOpts { min_w: 11.0, max_w: 16.0, floors_min: 2, floors_max: 4, depth: 12.0, gap: 0.0 };
+        let s4_opts = RowOpts {
+            min_w: 11.0,
+            max_w: 16.0,
+            floors_min: 2,
+            floors_max: 4,
+            depth: 12.0,
+            gap: 0.0,
+        };
         for side in [Facing::North, Facing::South] {
             self.fill_row(s4, side, 0.0, 0.0, &s4_opts, &WALLS, &ROOFS);
         }
         for side in [Facing::East, Facing::West] {
             self.fill_row(s4, side, 12.0, 12.0, &s4_opts, &WALLS, &ROOFS);
         }
-        self.courtyards.push(rect(s4.min.x + 12.0, s4.min.y + 12.0, s4.max.x - 12.0, s4.max.y - 12.0));
+        self.courtyards.push(rect(
+            s4.min.x + 12.0,
+            s4.min.y + 12.0,
+            s4.max.x - 12.0,
+            s4.max.y - 12.0,
+        ));
     }
 
     /// Fill one side of a block with a contiguous row of townhouses facing outward.
+    #[allow(clippy::too_many_arguments)]
     fn fill_row(
         &mut self,
         block: Rect,
@@ -826,10 +1145,17 @@ impl PlanBuilder {
             }
             w = w.min(remaining);
             let center_along = cursor + w * 0.5;
-            let floors = self.rng.range_i32(opts.floors_min as i32, opts.floors_max as i32) as u32;
+            let floors = self
+                .rng
+                .range_i32(opts.floors_min as i32, opts.floors_max as i32)
+                as u32;
             let wall = hex(*self.rng.pick(walls));
             let roof = hex(*self.rng.pick(roofs));
-            let accent = if self.rng.chance(0.72) { WHITE_TRIM } else { STONE_TRIM };
+            let accent = if self.rng.chance(0.72) {
+                WHITE_TRIM
+            } else {
+                STONE_TRIM
+            };
             let seed = self.rng.range_i32(1, i32::MAX) as u32;
             let depth = opts.depth;
             let pos = match side {
@@ -839,7 +1165,18 @@ impl PlanBuilder {
                 Facing::West => vec2(block.min.x + depth * 0.5, center_along),
             };
             self.add_building(
-                BuildingSpec { pos, facing: side, width: w, depth, floors, style: BuildingStyle::Historic, wall, roof, accent, seed },
+                BuildingSpec {
+                    pos,
+                    facing: side,
+                    width: w,
+                    depth,
+                    floors,
+                    style: BuildingStyle::Historic,
+                    wall,
+                    roof,
+                    accent,
+                    seed,
+                },
                 0.35,
             );
             cursor += w + opts.gap;
@@ -882,32 +1219,86 @@ impl PlanBuilder {
         }
 
         // B1: long central planter with two trees, and round planters on the forecourts.
-        self.add_bed(vec2(95.75, -95.5), 0.0, BedShape::Rect { w: 2.8, d: 9.2 }, 5, true);
+        self.add_bed(
+            vec2(95.75, -95.5),
+            0.0,
+            BedShape::Rect { w: 2.8, d: 9.2 },
+            5,
+            true,
+        );
         for (i, z) in [-99.4f32, -91.6].into_iter().enumerate() {
             self.add_tree(vec2(95.75, z), TreeKind::Lush, 1.0, i as u8);
         }
-        for (i, (x, z)) in [(80.0f32, -64.4f32), (95.75, -64.2), (111.0, -64.4), (80.0, -128.0), (95.75, -128.0), (111.0, -128.0)]
-            .into_iter()
-            .enumerate()
+        for (i, (x, z)) in [
+            (80.0f32, -64.4f32),
+            (95.75, -64.2),
+            (111.0, -64.4),
+            (80.0, -128.0),
+            (95.75, -128.0),
+            (111.0, -128.0),
+        ]
+        .into_iter()
+        .enumerate()
         {
-            self.add_planter(vec2(x, z), 1.7, if i % 2 == 0 { TreeKind::Poplar } else { TreeKind::Lush }, 0.95, 5);
+            self.add_planter(
+                vec2(x, z),
+                1.7,
+                if i % 2 == 0 {
+                    TreeKind::Poplar
+                } else {
+                    TreeKind::Lush
+                },
+                0.95,
+                5,
+            );
         }
 
         // B2: small modern fountain in the plaza gap, benches, planters.
         self.add_fountain(vec2(156.75, -95.5), 3.2, 2);
         self.add_bench(vec2(150.2, -95.5), yaw_facing(vec2(1.0, 0.0)));
         self.add_bench(vec2(163.3, -95.5), yaw_facing(vec2(-1.0, 0.0)));
-        for (i, (x, z)) in [(149.8f32, -100.3f32), (163.7, -100.3), (149.8, -90.7), (163.7, -90.7)]
-            .into_iter()
-            .enumerate()
+        for (i, (x, z)) in [
+            (149.8f32, -100.3f32),
+            (163.7, -100.3),
+            (149.8, -90.7),
+            (163.7, -90.7),
+        ]
+        .into_iter()
+        .enumerate()
         {
-            self.add_planter(vec2(x, z), 1.5, if i % 2 == 0 { TreeKind::Lush } else { TreeKind::Fruit }, 0.92, 5);
+            self.add_planter(
+                vec2(x, z),
+                1.5,
+                if i % 2 == 0 {
+                    TreeKind::Lush
+                } else {
+                    TreeKind::Fruit
+                },
+                0.92,
+                5,
+            );
         }
-        for (i, (x, z)) in [(146.6f32, -64.3f32), (156.75, -64.1), (166.9, -64.3), (146.6, -127.6), (166.9, -127.6)]
-            .into_iter()
-            .enumerate()
+        for (i, (x, z)) in [
+            (146.6f32, -64.3f32),
+            (156.75, -64.1),
+            (166.9, -64.3),
+            (146.6, -127.6),
+            (166.9, -127.6),
+        ]
+        .into_iter()
+        .enumerate()
         {
-            self.add_planter(vec2(x, z), 1.7, if i % 2 == 1 { TreeKind::Poplar } else { TreeKind::Lush }, 0.95, 5);
+            self.add_planter(
+                vec2(x, z),
+                1.7,
+                if i % 2 == 1 {
+                    TreeKind::Poplar
+                } else {
+                    TreeKind::Lush
+                },
+                0.95,
+                5,
+            );
         }
 
         // Modern tall lamps around the towers' plazas (white light in `props`).
@@ -930,7 +1321,9 @@ impl PlanBuilder {
     // -----------------------------------------------------------------------
 
     fn phase_suburb(&mut self) {
-        const WALLS: [u32; 8] = [0xF3E7D0, 0xF6F2E8, 0xF0DDA8, 0xC9DDE6, 0xCFE0C4, 0xF1CDB4, 0xC9795B, 0xEAD9C2];
+        const WALLS: [u32; 8] = [
+            0xF3E7D0, 0xF6F2E8, 0xF0DDA8, 0xC9DDE6, 0xCFE0C4, 0xF1CDB4, 0xC9795B, 0xEAD9C2,
+        ];
         const ROOFS: [u32; 6] = [0xB5533C, 0x8C4A3A, 0x4F5D6B, 0x5C4636, 0x3F5A57, 0xA34A3C];
         const ACCENTS: [u32; 5] = [0x4F7A5A, 0x3F5C7A, 0x8C3F3F, 0x6B4A32, 0xF2EFE6];
         const FENCES: [u32; 4] = [0xF2EFE6, 0xE8DCC3, 0x9DB89A, 0xD9CFBB];
@@ -945,7 +1338,11 @@ impl PlanBuilder {
                     let z_min = base_z.min(base_z + row_side * 24.0);
                     let z_max = base_z.max(base_z + row_side * 24.0);
                     let lot = rect(lot_cx - 8.25, z_min, lot_cx + 8.25, z_max);
-                    let facing = if row_side > 0.0 { Facing::North } else { Facing::South };
+                    let facing = if row_side > 0.0 {
+                        Facing::North
+                    } else {
+                        Facing::South
+                    };
 
                     let w = self.rng.range(9.4, 11.2);
                     let d = self.rng.range(7.4, 8.8);
@@ -976,7 +1373,10 @@ impl PlanBuilder {
 
                     // Straight front path from the gate to the door.
                     self.add_path(
-                        vec![vec2(lot_cx, base_z + row_side * 0.15), vec2(lot_cx, house_front_z + row_side * 0.05)],
+                        vec![
+                            vec2(lot_cx, base_z + row_side * 0.15),
+                            vec2(lot_cx, house_front_z + row_side * 0.05),
+                        ],
                         1.4,
                     );
 
@@ -994,7 +1394,13 @@ impl PlanBuilder {
 
                     // Front garden beds.
                     let pal = self.rng.range_i32(0, 5) as usize;
-                    self.add_bed(vec2(lot_cx - 4.9, base_z + row_side * 4.5), 0.0, BedShape::Rect { w: 3.4, d: 1.6 }, pal, true);
+                    self.add_bed(
+                        vec2(lot_cx - 4.9, base_z + row_side * 4.5),
+                        0.0,
+                        BedShape::Rect { w: 3.4, d: 1.6 },
+                        pal,
+                        true,
+                    );
                     self.add_bed(
                         vec2(lot_cx + 4.9, base_z + row_side * 4.5),
                         0.0,
@@ -1017,7 +1423,11 @@ impl PlanBuilder {
                         lot_cx - 5.6 + self.rng.range(-0.4, 0.4),
                         base_z + row_side * (6.0 + d + 4.9 + self.rng.range(-0.4, 0.8)),
                     );
-                    let kind1 = if self.rng.chance(0.6) { TreeKind::Fruit } else { TreeKind::Lush };
+                    let kind1 = if self.rng.chance(0.6) {
+                        TreeKind::Fruit
+                    } else {
+                        TreeKind::Lush
+                    };
                     let s1 = self.rng.range(0.85, 1.08);
                     let v1 = self.rng.range_i32(0, tree_variant_count(kind1) as i32 - 1) as u8;
                     self.add_tree(t1, kind1, s1, v1);
@@ -1026,7 +1436,11 @@ impl PlanBuilder {
                             lot_cx + 5.6 + self.rng.range(-0.4, 0.4),
                             base_z + row_side * (6.0 + d + 3.4 + self.rng.range(-0.4, 0.8)),
                         );
-                        let kind2 = if self.rng.chance(0.5) { TreeKind::Lush } else { TreeKind::Fruit };
+                        let kind2 = if self.rng.chance(0.5) {
+                            TreeKind::Lush
+                        } else {
+                            TreeKind::Fruit
+                        };
                         let s2 = self.rng.range(0.78, 0.98);
                         let v2 = self.rng.range_i32(0, tree_variant_count(kind2) as i32 - 1) as u8;
                         self.add_tree(t2, kind2, s2, v2);
@@ -1035,7 +1449,12 @@ impl PlanBuilder {
                     let bush_x = lot_cx + if self.rng.chance(0.5) { -6.9 } else { 6.9 };
                     let bush_s = self.rng.range(0.85, 1.15);
                     let bush_v = self.rng.range_i32(0, 1) as u8;
-                    self.add_tree(vec2(bush_x, base_z + row_side * 2.2), TreeKind::Bush, bush_s, bush_v);
+                    self.add_tree(
+                        vec2(bush_x, base_z + row_side * 2.2),
+                        TreeKind::Bush,
+                        bush_s,
+                        bush_v,
+                    );
                 }
             }
         }
@@ -1065,7 +1484,11 @@ impl PlanBuilder {
             }
             let n = ((length - 8.0) / spacing).round().max(1.0) as i32;
             for k in 0..n {
-                let t = if n == 1 { 0.5 } else { k as f32 / (n - 1) as f32 };
+                let t = if n == 1 {
+                    0.5
+                } else {
+                    k as f32 / (n - 1) as f32
+                };
                 let along = min_c + 6.0 + t * (length - 12.0);
                 for si in 0..if two_sides { 2 } else { 1 } {
                     let s = if two_sides {
@@ -1075,7 +1498,11 @@ impl PlanBuilder {
                     } else {
                         -1.0
                     };
-                    let p = if horiz { vec2(along, perp_c + s * off) } else { vec2(perp_c + s * off, along) };
+                    let p = if horiz {
+                        vec2(along, perp_c + s * off)
+                    } else {
+                        vec2(perp_c + s * off, along)
+                    };
                     // Keep lamps out of junctions, bridges and the boulevard crossing.
                     if self.near_other_band(p, idx, 0.9) {
                         continue;
@@ -1083,7 +1510,9 @@ impl PlanBuilder {
                     if p.x.abs() < 8.6 && p.y > -60.0 && p.y < -18.0 {
                         continue;
                     }
-                    let lit = road.kind != RoadKind::Dirt && p.x.abs() <= 88.0 && (-150.0..=140.0).contains(&p.y);
+                    let lit = road.kind != RoadKind::Dirt
+                        && p.x.abs() <= 88.0
+                        && (-150.0..=140.0).contains(&p.y);
                     self.add_lamp(p, kind, lit);
                 }
             }
@@ -1105,7 +1534,11 @@ impl PlanBuilder {
         let mut x: f32 = -150.0;
         while x <= 172.0 {
             let p = vec2(x, SOUTH_PARK_Z + 7.5 + 2.7);
-            let kind = if self.rng.chance(0.25) { TreeKind::Poplar } else { TreeKind::Lush };
+            let kind = if self.rng.chance(0.25) {
+                TreeKind::Poplar
+            } else {
+                TreeKind::Lush
+            };
             let scale = self.rng.range(0.95, 1.15);
             let variant = self.rng.range_i32(0, tree_variant_count(kind) as i32 - 1) as u8;
             self.add_tree_checked(p, kind, scale, variant, 2.0);
@@ -1125,7 +1558,14 @@ impl PlanBuilder {
     // Phase: scattered trees
     // -----------------------------------------------------------------------
 
-    fn scatter_zone(&mut self, zone: Rect, spacing: f32, prob: f32, kinds: &[TreeKind], scale: (f32, f32)) {
+    fn scatter_zone(
+        &mut self,
+        zone: Rect,
+        spacing: f32,
+        prob: f32,
+        kinds: &[TreeKind],
+        scale: (f32, f32),
+    ) {
         let nx = (zone.width() / spacing).floor().max(1.0) as i32;
         let nz = (zone.height() / spacing).floor().max(1.0) as i32;
         let ox = zone.min.x + (zone.width() - (nx - 1) as f32 * spacing) * 0.5;
@@ -1153,11 +1593,29 @@ impl PlanBuilder {
     fn phase_scatter_trees(&mut self) {
         use TreeKind::*;
         // 1. Sparse base layer over the whole map (fills gaps inside the city and countryside).
-        self.scatter_zone(rect(-352.0, -312.0, 352.0, 312.0), 13.0, 0.28, &[Lush, Poplar, Fruit, Lush], (0.85, 1.25));
+        self.scatter_zone(
+            rect(-352.0, -312.0, 352.0, 312.0),
+            13.0,
+            0.28,
+            &[Lush, Poplar, Fruit, Lush],
+            (0.85, 1.25),
+        );
 
         // 2. Riverside green belt (lawn strips between promenade and embankment streets).
-        self.scatter_zone(rect(-258.0, -56.0, 258.0, -20.0), 9.5, 0.42, &[Lush, Lush, Poplar, Fruit], (0.85, 1.2));
-        self.scatter_zone(rect(-258.0, 20.0, 258.0, 56.0), 9.5, 0.42, &[Lush, Lush, Poplar, Fruit], (0.85, 1.2));
+        self.scatter_zone(
+            rect(-258.0, -56.0, 258.0, -20.0),
+            9.5,
+            0.42,
+            &[Lush, Lush, Poplar, Fruit],
+            (0.85, 1.2),
+        );
+        self.scatter_zone(
+            rect(-258.0, 20.0, 258.0, 56.0),
+            9.5,
+            0.42,
+            &[Lush, Lush, Poplar, Fruit],
+            (0.85, 1.2),
+        );
 
         // 3. Historic block courtyards (collect first to avoid borrowing `self.courtyards` inside loop).
         let courtyards = self.courtyards.clone();
@@ -1166,25 +1624,97 @@ impl PlanBuilder {
         }
 
         // 4. Parks.
-        self.scatter_zone(rect(-151.5, 55.5, -72.5, 128.5), 6.2, 0.72, &[Lush, Lush, Poplar, Fruit], (0.9, 1.3));
-        self.scatter_zone(rect(136.5, 55.5, 177.0, 128.5), 6.0, 0.55, &[Lush, Poplar, Fruit], (0.85, 1.15));
+        self.scatter_zone(
+            rect(-151.5, 55.5, -72.5, 128.5),
+            6.2,
+            0.72,
+            &[Lush, Lush, Poplar, Fruit],
+            (0.9, 1.3),
+        );
+        self.scatter_zone(
+            rect(136.5, 55.5, 177.0, 128.5),
+            6.0,
+            0.55,
+            &[Lush, Poplar, Fruit],
+            (0.85, 1.15),
+        );
 
         // 5. Leftover suburban land (between/behind cottage lots, inside the suburbs).
-        self.scatter_zone(rect(-258.0, -204.0, -170.0, -55.5), 9.0, 0.30, &[Lush, Poplar, Fruit], (0.85, 1.2));
-        self.scatter_zone(rect(-258.0, 55.5, -170.0, 204.0), 9.0, 0.30, &[Lush, Poplar, Fruit], (0.85, 1.2));
+        self.scatter_zone(
+            rect(-258.0, -204.0, -170.0, -55.5),
+            9.0,
+            0.30,
+            &[Lush, Poplar, Fruit],
+            (0.85, 1.2),
+        );
+        self.scatter_zone(
+            rect(-258.0, 55.5, -170.0, 204.0),
+            9.0,
+            0.30,
+            &[Lush, Poplar, Fruit],
+            (0.85, 1.2),
+        );
 
         // 6. Countryside forest belts around the city.
         let forest = &[Lush, Poplar, Lush, Lush];
-        self.scatter_zone(rect(-354.0, -314.0, -264.0, 314.0), 10.5, 0.60, forest, (0.95, 1.55));
-        self.scatter_zone(rect(264.0, -314.0, 354.0, 314.0), 10.5, 0.60, forest, (0.95, 1.55));
-        self.scatter_zone(rect(-264.0, -314.0, 264.0, -208.0), 10.5, 0.55, forest, (0.95, 1.5));
-        self.scatter_zone(rect(-264.0, 208.0, 264.0, 314.0), 10.5, 0.55, forest, (0.95, 1.5));
+        self.scatter_zone(
+            rect(-354.0, -314.0, -264.0, 314.0),
+            10.5,
+            0.60,
+            forest,
+            (0.95, 1.55),
+        );
+        self.scatter_zone(
+            rect(264.0, -314.0, 354.0, 314.0),
+            10.5,
+            0.60,
+            forest,
+            (0.95, 1.55),
+        );
+        self.scatter_zone(
+            rect(-264.0, -314.0, 264.0, -208.0),
+            10.5,
+            0.55,
+            forest,
+            (0.95, 1.5),
+        );
+        self.scatter_zone(
+            rect(-264.0, 208.0, 264.0, 314.0),
+            10.5,
+            0.55,
+            forest,
+            (0.95, 1.5),
+        );
 
         // 7. Outer woodland so the horizon is forest rather than a bare plane.
-        self.scatter_zone(rect(-690.0, -620.0, -356.0, 620.0), 16.5, 0.42, forest, (1.0, 1.6));
-        self.scatter_zone(rect(356.0, -620.0, 690.0, 620.0), 16.5, 0.42, forest, (1.0, 1.6));
-        self.scatter_zone(rect(-356.0, -650.0, 356.0, -316.0), 16.5, 0.40, forest, (1.0, 1.6));
-        self.scatter_zone(rect(-356.0, 316.0, 356.0, 650.0), 16.5, 0.40, forest, (1.0, 1.6));
+        self.scatter_zone(
+            rect(-690.0, -620.0, -356.0, 620.0),
+            16.5,
+            0.42,
+            forest,
+            (1.0, 1.6),
+        );
+        self.scatter_zone(
+            rect(356.0, -620.0, 690.0, 620.0),
+            16.5,
+            0.42,
+            forest,
+            (1.0, 1.6),
+        );
+        self.scatter_zone(
+            rect(-356.0, -650.0, 356.0, -316.0),
+            16.5,
+            0.40,
+            forest,
+            (1.0, 1.6),
+        );
+        self.scatter_zone(
+            rect(-356.0, 316.0, 356.0, 650.0),
+            16.5,
+            0.40,
+            forest,
+            (1.0, 1.6),
+        );
     }
 
     // -----------------------------------------------------------------------
@@ -1193,21 +1723,33 @@ impl PlanBuilder {
 
     fn finalize(&mut self) {
         let p = &self.plan;
-        let mut s = PlanStats::default();
-        s.buildings = p.buildings.len();
-        s.historic = p.buildings.iter().filter(|b| b.style == BuildingStyle::Historic).count();
-        s.towers = p.buildings.iter().filter(|b| b.style == BuildingStyle::Tower).count();
-        s.cottages = p.buildings.iter().filter(|b| b.style == BuildingStyle::Cottage).count();
-        s.trees = p.trees.len();
-        s.lamps = p.lamps.len();
-        s.lit_lamps = p.lamps.iter().filter(|l| l.casts_light).count();
-        s.benches = p.benches.len();
-        s.flower_beds = p.flower_beds.len();
-        s.fountains = p.fountains.len();
-        s.fences = p.fences.len();
-        s.roads = p.roads.len();
-        s.sidewalk_pieces = p.sidewalks.len();
-        self.plan.stats = s;
+        self.plan.stats = PlanStats {
+            buildings: p.buildings.len(),
+            historic: p
+                .buildings
+                .iter()
+                .filter(|b| b.style == BuildingStyle::Historic)
+                .count(),
+            towers: p
+                .buildings
+                .iter()
+                .filter(|b| b.style == BuildingStyle::Tower)
+                .count(),
+            cottages: p
+                .buildings
+                .iter()
+                .filter(|b| b.style == BuildingStyle::Cottage)
+                .count(),
+            trees: p.trees.len(),
+            lamps: p.lamps.len(),
+            lit_lamps: p.lamps.iter().filter(|l| l.casts_light).count(),
+            benches: p.benches.len(),
+            flower_beds: p.flower_beds.len(),
+            fountains: p.fountains.len(),
+            fences: p.fences.len(),
+            roads: p.roads.len(),
+            sidewalk_pieces: p.sidewalks.len(),
+        };
     }
 }
 
@@ -1236,7 +1778,11 @@ fn build_sidewalks(roads: &[RoadSpec]) -> Vec<Rect> {
                 if i == j || o.horizontal() == horiz {
                     continue;
                 }
-                let (o_center_along, o_half) = if horiz { (o.a.x, o.width * 0.5) } else { (o.a.y, o.width * 0.5) };
+                let (o_center_along, o_half) = if horiz {
+                    (o.a.x, o.width * 0.5)
+                } else {
+                    (o.a.y, o.width * 0.5)
+                };
                 let (o_min_perp, o_max_perp) = if horiz {
                     (o.a.y.min(o.b.y), o.a.y.max(o.b.y))
                 } else {
@@ -1269,9 +1815,19 @@ fn build_sidewalks(roads: &[RoadSpec]) -> Vec<Rect> {
                     continue;
                 }
                 let piece = if horiz {
-                    rect(p0, strip_center - r.sidewalk * 0.5, p1, strip_center + r.sidewalk * 0.5)
+                    rect(
+                        p0,
+                        strip_center - r.sidewalk * 0.5,
+                        p1,
+                        strip_center + r.sidewalk * 0.5,
+                    )
                 } else {
-                    rect(strip_center - r.sidewalk * 0.5, p0, strip_center + r.sidewalk * 0.5, p1)
+                    rect(
+                        strip_center - r.sidewalk * 0.5,
+                        p0,
+                        strip_center + r.sidewalk * 0.5,
+                        p1,
+                    )
                 };
                 out.push(piece);
             }

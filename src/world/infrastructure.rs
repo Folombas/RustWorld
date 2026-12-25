@@ -5,6 +5,7 @@ use bevy::prelude::*;
 
 use crate::city::materials::CityMaterials;
 use crate::city::mesh_builder::MeshBuilder;
+use crate::island::CityRoot;
 use crate::plan::*;
 use crate::util::color::hex;
 use crate::util::color::palette::*;
@@ -36,28 +37,67 @@ pub fn spawn_infrastructure(
     mut meshes: ResMut<Assets<Mesh>>,
     mats: Res<CityMaterials>,
     plan: Res<CityPlan>,
+    root: Res<CityRoot>,
 ) {
-    spawn_roads(&mut commands, &mut meshes, &mats, &plan);
-    spawn_sidewalks(&mut commands, &mut meshes, &mats, &plan);
-    spawn_plazas(&mut commands, &mut meshes, &mats, &plan);
-    spawn_paths(&mut commands, &mut meshes, &mats, &plan);
-    spawn_bridges(&mut commands, &mut meshes, &mats, &plan);
+    let root = root.0;
+    spawn_roads(&mut commands, &mut meshes, &mats, &plan, root);
+    spawn_sidewalks(&mut commands, &mut meshes, &mats, &plan, root);
+    spawn_plazas(&mut commands, &mut meshes, &mats, &plan, root);
+    spawn_paths(&mut commands, &mut meshes, &mats, &plan, root);
+    spawn_bridges(&mut commands, &mut meshes, &mats, &plan, root);
 }
 
-fn spawn_matte(commands: &mut Commands, meshes: &mut Assets<Mesh>, mat: &Handle<StandardMaterial>, name: &'static str, b: MeshBuilder) {
+fn spawn_matte(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    mat: &Handle<StandardMaterial>,
+    name: &'static str,
+    b: MeshBuilder,
+    root: Entity,
+) {
     if b.is_empty() {
         return;
     }
     let mesh = meshes.add(b.build());
-    commands.spawn((Name::new(name), Mesh3d(mesh), MeshMaterial3d(mat.clone())));
+    commands.spawn((
+        Name::new(name),
+        Mesh3d(mesh),
+        MeshMaterial3d(mat.clone()),
+        ChildOf(root),
+    ));
+}
+
+/// Textured carriageway slab: world-space (city local) UVs, one asphalt tile per 5 m.
+fn add_asphalt_slab(b: &mut MeshBuilder, r: Rect, y: f32) {
+    let uv = |x: f32, z: f32| Vec2::new(x / 5.0, z / 5.0);
+    b.add_quad_uv(
+        Vec3::new(r.min.x, y, r.max.y),
+        Vec3::new(r.max.x, y, r.max.y),
+        Vec3::new(r.max.x, y, r.min.y),
+        Vec3::new(r.min.x, y, r.min.y),
+        Color::WHITE,
+        [
+            uv(r.min.x, r.max.y),
+            uv(r.max.x, r.max.y),
+            uv(r.max.x, r.min.y),
+            uv(r.min.x, r.min.y),
+        ],
+    );
 }
 
 // ---------------------------------------------------------------------------
 // Roads
 // ---------------------------------------------------------------------------
 
-fn spawn_roads(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &CityMaterials, plan: &CityPlan) {
+fn spawn_roads(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    mats: &CityMaterials,
+    plan: &CityPlan,
+    root: Entity,
+) {
     let mut asphalt = MeshBuilder::new();
+    let mut markings = MeshBuilder::new();
     let mut cobble = MeshBuilder::new();
     let mut dirt = MeshBuilder::new();
 
@@ -76,7 +116,7 @@ fn spawn_roads(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &CityMa
             )
         };
         match road.kind {
-            RoadKind::Asphalt => add_slab(&mut asphalt, r, Y_ASPHALT, ASPHALT),
+            RoadKind::Asphalt => add_asphalt_slab(&mut asphalt, r, Y_ASPHALT),
             RoadKind::Cobble => {
                 // Two-tone courses to suggest setts without a texture.
                 add_slab(&mut cobble, r, Y_COBBLE, COBBLE);
@@ -135,52 +175,70 @@ fn spawn_roads(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &CityMa
                 (mid - oc_along).abs() < o_half + 2.4 && perp > o_ext_lo && perp < o_ext_hi
             });
             // Skip dashes under the boulevard crossing (x ≈ 0, z ∈ [-57, -19]).
-            let under_boulevard = horiz && perp < -19.0 && perp > -57.0 && (s + 3.0 > -7.2 && s < 7.2);
+            let under_boulevard =
+                horiz && perp < -19.0 && perp > -57.0 && (s + 3.0 > -7.2 && s < 7.2);
             if !blocked && !under_boulevard {
                 let r = if horiz {
                     Rect::from_corners(vec2(s, perp - 0.08), vec2(s + 3.0, perp + 0.08))
                 } else {
                     Rect::from_corners(vec2(perp - 0.08, s), vec2(perp + 0.08, s + 3.0))
                 };
-                add_slab(&mut asphalt, r, Y_MARKING, dash_color);
+                add_slab(&mut markings, r, Y_MARKING, dash_color);
             }
             s += 7.0;
         }
     }
 
-    spawn_matte(commands, meshes, &mats.matte, "AsphaltRoads", asphalt);
-    spawn_matte(commands, meshes, &mats.matte, "CobbleRoads", cobble);
-    spawn_matte(commands, meshes, &mats.matte, "DirtLanes", dirt);
+    spawn_matte(commands, meshes, &mats.asphalt, "AsphaltRoads", asphalt, root);
+    spawn_matte(commands, meshes, &mats.matte, "RoadMarkings", markings, root);
+    spawn_matte(commands, meshes, &mats.matte, "CobbleRoads", cobble, root);
+    spawn_matte(commands, meshes, &mats.matte, "DirtLanes", dirt, root);
 }
 
 // ---------------------------------------------------------------------------
 // Sidewalks
 // ---------------------------------------------------------------------------
 
-fn spawn_sidewalks(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &CityMaterials, plan: &CityPlan) {
+fn spawn_sidewalks(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    mats: &CityMaterials,
+    plan: &CityPlan,
+    root: Entity,
+) {
     let mut b = MeshBuilder::new();
     for r in &plan.sidewalks {
         add_kerb(&mut b, *r, 0.0, Y_SIDEWALK_TOP, SIDEWALK, CURB);
     }
-    spawn_matte(commands, meshes, &mats.matte, "Sidewalks", b);
+    spawn_matte(commands, meshes, &mats.matte, "Sidewalks", b, root);
 }
 
 // ---------------------------------------------------------------------------
 // Plazas
 // ---------------------------------------------------------------------------
 
-fn spawn_plazas(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &CityMaterials, plan: &CityPlan) {
+fn spawn_plazas(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    mats: &CityMaterials,
+    plan: &CityPlan,
+    root: Entity,
+) {
     let mut stone = MeshBuilder::new();
     let mut concrete = MeshBuilder::new();
     let mut park = MeshBuilder::new();
 
     for plaza in &plan.plazas {
         match *plaza {
-            PlazaSpec::Rect { rect: r, kind: PlazaKind::Stone } => {
+            PlazaSpec::Rect {
+                rect: r,
+                kind: PlazaKind::Stone,
+            } => {
                 // Darker stone border, warm field inside.
                 let border = 1.6;
                 add_slab(&mut stone, r, Y_PLAZA_STONE, PLAZA_STONE_ALT);
-                let inner = Rect::from_corners(r.min + Vec2::splat(border), r.max - Vec2::splat(border));
+                let inner =
+                    Rect::from_corners(r.min + Vec2::splat(border), r.max - Vec2::splat(border));
                 if inner.width() > 0.5 && inner.height() > 0.5 {
                     add_slab(&mut stone, inner, Y_PLAZA_STONE, PLAZA_STONE);
                 }
@@ -191,13 +249,36 @@ fn spawn_plazas(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &CityM
                 if i1.x - i0.x > 4.0 && i1.y - i0.y > 4.0 {
                     let w = 0.45;
                     let band_c = hex(0xc2ae8c);
-                    add_slab(&mut stone, Rect::from_corners(i0, vec2(i1.x, i0.y + w)), Y_PLAZA_STONE, band_c);
-                    add_slab(&mut stone, Rect::from_corners(vec2(i0.x, i1.y - w), i1), Y_PLAZA_STONE, band_c);
-                    add_slab(&mut stone, Rect::from_corners(vec2(i0.x, i0.y + w), vec2(i0.x + w, i1.y - w)), Y_PLAZA_STONE, band_c);
-                    add_slab(&mut stone, Rect::from_corners(vec2(i1.x - w, i0.y + w), vec2(i1.x, i1.y - w)), Y_PLAZA_STONE, band_c);
+                    add_slab(
+                        &mut stone,
+                        Rect::from_corners(i0, vec2(i1.x, i0.y + w)),
+                        Y_PLAZA_STONE,
+                        band_c,
+                    );
+                    add_slab(
+                        &mut stone,
+                        Rect::from_corners(vec2(i0.x, i1.y - w), i1),
+                        Y_PLAZA_STONE,
+                        band_c,
+                    );
+                    add_slab(
+                        &mut stone,
+                        Rect::from_corners(vec2(i0.x, i0.y + w), vec2(i0.x + w, i1.y - w)),
+                        Y_PLAZA_STONE,
+                        band_c,
+                    );
+                    add_slab(
+                        &mut stone,
+                        Rect::from_corners(vec2(i1.x - w, i0.y + w), vec2(i1.x, i1.y - w)),
+                        Y_PLAZA_STONE,
+                        band_c,
+                    );
                 }
             }
-            PlazaSpec::Rect { rect: r, kind: PlazaKind::Concrete } => {
+            PlazaSpec::Rect {
+                rect: r,
+                kind: PlazaKind::Concrete,
+            } => {
                 // Modern paving: non-overlapping tiles of alternating greys.
                 let tile = 8.0;
                 let nx = (r.width() / tile).ceil().max(1.0) as i32;
@@ -211,14 +292,26 @@ fn spawn_plazas(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &CityM
                         if x1 - x0 < 0.05 || z1 - z0 < 0.05 {
                             continue;
                         }
-                        let c = if (ix + iz) % 2 == 0 { PLAZA_CONCRETE } else { PLAZA_CONCRETE_ALT };
-                        add_slab(&mut concrete, Rect::from_corners(vec2(x0, z0), vec2(x1, z1)), Y_PLAZA_CONCRETE, c);
+                        let c = if (ix + iz) % 2 == 0 {
+                            PLAZA_CONCRETE
+                        } else {
+                            PLAZA_CONCRETE_ALT
+                        };
+                        add_slab(
+                            &mut concrete,
+                            Rect::from_corners(vec2(x0, z0), vec2(x1, z1)),
+                            Y_PLAZA_CONCRETE,
+                            c,
+                        );
                     }
                 }
                 // Darker perimeter band.
                 let _ = &mut concrete;
             }
-            PlazaSpec::Rect { rect: r, kind: PlazaKind::Park } => {
+            PlazaSpec::Rect {
+                rect: r,
+                kind: PlazaKind::Park,
+            } => {
                 // Small paved resting area inside a park.
                 add_slab(&mut park, r, Y_PLAZA_PARK, PARK_PAVING);
                 add_slab(
@@ -228,7 +321,11 @@ fn spawn_plazas(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &CityM
                     PATH_PAVING,
                 );
             }
-            PlazaSpec::Disc { center, radius, kind } => {
+            PlazaSpec::Disc {
+                center,
+                radius,
+                kind,
+            } => {
                 let y = Y_PLAZA_PARK;
                 let ring_w = (radius * 0.16).clamp(1.2, 2.2);
                 let inner_c = match kind {
@@ -237,22 +334,41 @@ fn spawn_plazas(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &CityM
                     PlazaKind::Concrete => PLAZA_CONCRETE,
                 };
                 let outer_c = hex(0xb7a88c);
-                park.add_disc(Vec3::new(center.x, y, center.y), radius - ring_w, 40, inner_c, true);
-                park.add_ring(Vec3::new(center.x, y, center.y), radius - ring_w, radius, 40, outer_c, true);
+                park.add_disc(
+                    Vec3::new(center.x, y, center.y),
+                    radius - ring_w,
+                    40,
+                    inner_c,
+                    true,
+                );
+                park.add_ring(
+                    Vec3::new(center.x, y, center.y),
+                    radius - ring_w,
+                    radius,
+                    40,
+                    outer_c,
+                    true,
+                );
             }
         }
     }
 
-    spawn_matte(commands, meshes, &mats.matte, "StonePlazas", stone);
-    spawn_matte(commands, meshes, &mats.matte, "ConcretePlazas", concrete);
-    spawn_matte(commands, meshes, &mats.matte, "ParkPaving", park);
+    spawn_matte(commands, meshes, &mats.matte, "StonePlazas", stone, root);
+    spawn_matte(commands, meshes, &mats.matte, "ConcretePlazas", concrete, root);
+    spawn_matte(commands, meshes, &mats.matte, "ParkPaving", park, root);
 }
 
 // ---------------------------------------------------------------------------
 // Paths (promenades, boulevard, park walks, garden paths, cottage walks)
 // ---------------------------------------------------------------------------
 
-fn spawn_paths(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &CityMaterials, plan: &CityPlan) {
+fn spawn_paths(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    mats: &CityMaterials,
+    plan: &CityPlan,
+    root: Entity,
+) {
     let mut b = MeshBuilder::new();
     for path in &plan.paths {
         let color = if path.width >= 12.0 {
@@ -265,19 +381,25 @@ fn spawn_paths(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &CityMa
         };
         b.add_ribbon(&path.points, path.width, Y_PATH, color, None);
     }
-    spawn_matte(commands, meshes, &mats.matte, "Paths", b);
+    spawn_matte(commands, meshes, &mats.matte, "Paths", b, root);
 }
 
 // ---------------------------------------------------------------------------
 // Bridges
 // ---------------------------------------------------------------------------
 
-fn spawn_bridges(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &CityMaterials, plan: &CityPlan) {
+fn spawn_bridges(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    mats: &CityMaterials,
+    plan: &CityPlan,
+    root: Entity,
+) {
     let mut b = MeshBuilder::new();
     for spec in &plan.bridges {
         add_bridge(&mut b, spec);
     }
-    spawn_matte(commands, meshes, &mats.matte, "Bridges", b);
+    spawn_matte(commands, meshes, &mats.matte, "Bridges", b, root);
 }
 
 fn add_bridge(b: &mut MeshBuilder, spec: &BridgeSpec) {
@@ -293,7 +415,11 @@ fn add_bridge(b: &mut MeshBuilder, spec: &BridgeSpec) {
     let deck_top = 0.18;
     let stone = spec.kind == BridgeKind::Stone;
 
-    let deck_col = if stone { BRIDGE_STONE_DARK } else { BRIDGE_CONCRETE };
+    let deck_col = if stone {
+        BRIDGE_STONE_DARK
+    } else {
+        BRIDGE_CONCRETE
+    };
     let pave_col = if stone { BRIDGE_STONE } else { hex(0xc6c7c3) };
 
     // Structural deck body (top face is hidden by paving laid slightly higher).
@@ -304,7 +430,12 @@ fn add_bridge(b: &mut MeshBuilder, spec: &BridgeSpec) {
     );
 
     // Paving surface.
-    add_slab(b, Rect::from_corners(vec2(x0, z0), vec2(x1, z1)), deck_top + 0.005, pave_col);
+    add_slab(
+        b,
+        Rect::from_corners(vec2(x0, z0), vec2(x1, z1)),
+        deck_top + 0.005,
+        pave_col,
+    );
 
     // Roadway strip + markings for road bridges.
     if spec.roadway > 0.0 {
@@ -382,7 +513,12 @@ fn add_bridge(b: &mut MeshBuilder, spec: &BridgeSpec) {
                     Vec3::new(pt + 0.5, 0.16, PT_SIZE + 0.16),
                     hex(0xdcd3c0),
                 );
-                b.add_octahedron(Vec3::new(pc, deck_top + 2.02, pz), 0.27, 0.28, hex(0xe4dccb));
+                b.add_octahedron(
+                    Vec3::new(pc, deck_top + 2.02, pz),
+                    0.27,
+                    0.28,
+                    hex(0xe4dccb),
+                );
             }
         }
         // Piers standing in the river.
@@ -424,11 +560,19 @@ fn add_bridge(b: &mut MeshBuilder, spec: &BridgeSpec) {
                 z += 2.9;
             }
             // Rails (top, mid, lower).
-            for (ry, rh) in [(curb_h + 1.1, 0.11), (curb_h + 0.7, 0.07), (curb_h + 0.36, 0.06)] {
+            for (ry, rh) in [
+                (curb_h + 1.1, 0.11),
+                (curb_h + 0.7, 0.07),
+                (curb_h + 0.36, 0.06),
+            ] {
                 b.add_box(
                     Vec3::new(pc, deck_top + ry, zc),
                     Vec3::new(0.15, rh, len),
-                    if ry > 1.0 { BRIDGE_STEEL } else { hex(0x54606b) },
+                    if ry > 1.0 {
+                        BRIDGE_STEEL
+                    } else {
+                        hex(0x54606b)
+                    },
                 );
             }
         }

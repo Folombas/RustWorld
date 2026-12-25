@@ -16,16 +16,18 @@
 //!   `--look x,y,z`            camera focus point
 //!   `--fov <deg>`             camera field of view
 //!   `--screenshot <path>`     save a PNG via the Bevy screenshot API
-//!   `--frames <n>`            frames to render before the screenshot (default 150)
+//!   `--frames <n>`            frames to render before the screenshot (default 300)
 //!   `--exit-after <sec>`      quit after N seconds
 //!   `--bench`                 print average FPS every 2 s
 //!   `--hide-hud`              start with the HUD hidden
+//!   `--menu`                  start in the main menu even when other flags are given
 //!   `--auto-orbit`            keep the automatic camera orbit enabled
 
 use bevy::prelude::*;
-use bevy::render::view::screenshot::{save_to_disk, Capturing, Screenshot};
+use bevy::render::view::screenshot::{Capturing, Screenshot, save_to_disk};
 
 use crate::env::lighting::DayCycle;
+use crate::ui::HudPrefs;
 
 #[derive(Resource, Debug, Clone)]
 pub struct DevOptions {
@@ -41,6 +43,21 @@ pub struct DevOptions {
     pub bench: bool,
     pub hide_hud: bool,
     pub auto_orbit: bool,
+    /// Any gameplay/automation flag was passed: start directly in `Playing`.
+    pub auto_start: bool,
+    /// `--menu`: force the `Menu` start state (wins over `auto_start`).
+    pub menu: bool,
+}
+
+impl DevOptions {
+    /// Should the app boot straight into `GameState::Playing`?
+    ///
+    /// Plain `cargo run` starts in the main menu; any CLI flag (screenshots,
+    /// benchmarks, fixed camera/time, ...) skips the menu unless `--menu` was
+    /// passed explicitly.
+    pub fn starts_in_playing(&self) -> bool {
+        self.auto_start && !self.menu
+    }
 }
 
 impl Default for DevOptions {
@@ -53,11 +70,13 @@ impl Default for DevOptions {
             cam: None,
             look: None,
             fov: None,
-            frames: 150,
+            frames: 300,
             exit_after: None,
             bench: false,
             hide_hud: false,
             auto_orbit: false,
+            auto_start: false,
+            menu: false,
         }
     }
 }
@@ -93,22 +112,33 @@ pub fn parse_args() -> DevOptions {
             "--cam" => o.cam = next_val(&mut i).and_then(|v| parse_vec3(&v)),
             "--look" => o.look = next_val(&mut i).and_then(|v| parse_vec3(&v)),
             "--fov" => o.fov = next_val(&mut i).and_then(|v| v.parse().ok()),
-            "--frames" => o.frames = next_val(&mut i).and_then(|v| v.parse().ok()).unwrap_or(150),
+            "--frames" => o.frames = next_val(&mut i).and_then(|v| v.parse().ok()).unwrap_or(300),
             "--exit-after" => o.exit_after = next_val(&mut i).and_then(|v| v.parse().ok()),
             "--bench" => o.bench = true,
             "--hide-hud" => o.hide_hud = true,
             "--auto-orbit" => o.auto_orbit = true,
+            "--menu" => {
+                // Only selects the start state; on its own it is the default.
+                o.menu = true;
+                i += 1;
+                continue;
+            }
             "--help" | "-h" => {
                 println!(
                     "RustWorld flags: --time <h> --speed <h/s> --paused --cam x,y,z --look x,y,z --fov <deg>\n\
-                     --screenshot <path> --frames <n> --exit-after <s> --bench --hide-hud --auto-orbit"
+                     --screenshot <path> --frames <n> --exit-after <s> --bench --hide-hud --auto-orbit --menu"
                 );
                 std::process::exit(0);
             }
             other => {
                 eprintln!("rustworld: unknown argument {other}");
+                i += 1;
+                continue;
             }
         }
+        // Every other recognised flag means "show me this scene right away",
+        // so the app boots into `Playing` instead of the main menu.
+        o.auto_start = true;
         i += 1;
     }
     // A fixed time usually means a reproducible capture: freeze the clock
@@ -123,7 +153,9 @@ pub struct DevPlugin;
 
 impl Plugin for DevPlugin {
     fn build(&self, app: &mut App) {
-        let opts = parse_args();
+        // `DevOptions` was parsed in `main` and inserted before the plugins so
+        // that startup state, camera and UI could already react to it.
+        let opts = app.world().resource::<DevOptions>().clone();
         // Apply time options immediately; the resources were created by EnvPlugin.
         {
             let mut cycle = app.world_mut().resource_mut::<DayCycle>();
@@ -137,8 +169,11 @@ impl Plugin for DevPlugin {
                 cycle.paused = true;
             }
         }
-        app.insert_resource(opts)
-            .add_systems(Update, (dev_driver, dev_bench));
+        // The HUD preference resource is created by UiPlugin (added earlier).
+        if let Some(mut prefs) = app.world_mut().get_resource_mut::<HudPrefs>() {
+            prefs.hidden = opts.hide_hud;
+        }
+        app.add_systems(Update, (dev_driver, dev_bench));
     }
 }
 
@@ -165,7 +200,9 @@ fn dev_driver(
         if !st.shot_requested && st.frame >= opts.frames.max(2) {
             st.shot_requested = true;
             if windows.iter().next().is_some() {
-                commands.spawn(Screenshot::primary_window()).observe(save_to_disk(path.clone()));
+                commands
+                    .spawn(Screenshot::primary_window())
+                    .observe(save_to_disk(path.clone()));
                 info!("Screenshot requested -> {path}");
             } else {
                 warn!("Screenshot skipped: no window available");
@@ -177,18 +214,22 @@ fn dev_driver(
             let saved = st.frames_after_shot > 15 && capturing.iter().next().is_none();
             let timed_out = st.frames_after_shot > 240;
             if (saved || timed_out) && !st.exit_written && opts.exit_after.is_none() {
-                info!("Screenshot saved ({} frames after request); exiting.", st.frames_after_shot);
+                info!(
+                    "Screenshot saved ({} frames after request); exiting.",
+                    st.frames_after_shot
+                );
                 exit.write(AppExit::Success);
                 st.exit_written = true;
             }
         }
     }
-    if let Some(limit) = opts.exit_after {
-        if time.elapsed_secs() >= limit && !st.exit_written {
-            info!("--exit-after {limit}s reached; exiting.");
-            exit.write(AppExit::Success);
-            st.exit_written = true;
-        }
+    if let Some(limit) = opts.exit_after
+        && time.elapsed_secs() >= limit
+        && !st.exit_written
+    {
+        info!("--exit-after {limit}s reached; exiting.");
+        exit.write(AppExit::Success);
+        st.exit_written = true;
     }
 }
 

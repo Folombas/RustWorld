@@ -6,9 +6,11 @@
 //!   * `plan`    — pure-data city plan (river geometry, roads, buildings, props)
 //!   * `world`   — terrain, river and civil infrastructure meshes
 //!   * `city`    — materials, buildings, props, vegetation
-//!   * `env`     — sky shader and day–night lighting
+//!   * `env`     — sky shader, day–night lighting and water animation
 //!   * `camera`  — orbit camera & controls
-//!   * `ui`      — HUD
+//!   * `state`   — game states (`Menu` / `Playing`)
+//!   * `menu`    — main-menu overlay (UI)
+//!   * `ui`      — in-game HUD
 //!   * `dev`     — CLI flags for screenshots, benchmarking, time control
 
 mod camera;
@@ -16,7 +18,10 @@ mod city;
 mod config;
 mod dev;
 mod env;
+mod island;
+mod menu;
 mod plan;
+mod state;
 mod ui;
 mod util;
 mod world;
@@ -26,12 +31,17 @@ use bevy::window::WindowResolution;
 
 use city::CityPlugin;
 use config::{SetupSet, WINDOW_HEIGHT, WINDOW_TITLE, WINDOW_WIDTH};
+use dev::DevPlugin;
+use island::IslandPlugin;
+use menu::MenuPlugin;
+use state::GameStatePlugin;
 use ui::UiPlugin;
 use world::WorldPlugin;
 
 fn main() {
-    // Parse CLI options before building the app so window/startup systems can
-    // react to them (DevPlugin inserts the parsed resource).
+    // Parse CLI options before the app is built: they influence the initial
+    // game state, camera rig, HUD preference and time of day.
+    let dev_opts = dev::parse_args();
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
@@ -41,6 +51,7 @@ fn main() {
         }),
         ..default()
     }))
+    .insert_resource(dev_opts)
     .configure_sets(
         Startup,
         (
@@ -59,11 +70,18 @@ fn main() {
     )
     .add_plugins((
         env::EnvPlugin,
+        // The island creates the CityRoot parent, terrain, water, vegetation and industry;
+        // it must be built before WorldPlugin/CityPlugin spawn the city's children.
+        IslandPlugin,
         WorldPlugin,
         CityPlugin,
         camera::CameraPlugin,
+        // State must exist before MenuPlugin/UiPlugin add OnEnter systems.
+        GameStatePlugin,
+        MenuPlugin,
         UiPlugin,
-        dev::DevPlugin,
+        // DevPlugin needs DayCycle (EnvPlugin) and HudPrefs (UiPlugin).
+        DevPlugin,
     ));
     app.run();
 }

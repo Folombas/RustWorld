@@ -1,13 +1,16 @@
 # RustWorld — летний город на Rust + Bevy
 
-Процедурно генерируемый 3D-город: река с набережными и мостами, исторический центр,
+Процедурно генерируемый 3D-город на острове: река с набережными и мостами, исторический центр,
 Усадьба Мэра с садом и беседкой-ротондой, административная площадь с ратушей и театром,
 центральный и восточный парки, бульвар, деловой квартал со стеклянными башнями и
-неоновыми вывесками, сельский пригород с коттеджами, смена дня и ночи, тени, туман,
-вечерние фонари, светящиеся окна и ночной неон.
+неоновыми вывесками, сельский пригород с коттеджами, смена дня и ночи, тени, физическое
+небо, вечерние фонари, светящиеся окна и ночной неон.
 
-Внешних ассетов нет: вся геометрия — процедурные меши, все текстуры генерируются кодом
-при старте, небо рисуется собственным WGSL-шейдером. Генерация детерминированная
+Остров перенесён из CC0-проекта SlavaDobro/Game: рельеф `height.bin`, симуляция воды
+`water.bin` + `water.wesl`, фототекстуры местности с `terrain.wesl`, модели деревьев
+`trees.glb` и автомобилей `cars/*.glb`. На юго-восточной отмели построена промзона:
+склады, завод с высокой трубой, угольная теплостанция с тремя трубами, гаражи, фуры и
+чёрный дым из труб. Геометрия города по-прежнему процедурная и детерминированная
 (фиксированный seed, собственный SplitMix64 RNG).
 
 ## Запуск
@@ -85,14 +88,24 @@ src/
 │   ├── building.rs      6 стилей зданий: Manor, CivicHall, CivicTheater, Historic, Tower, Cottage
 │   ├── props.rs         фонари (+PointLight), скамейки, фонтаны, заборы, изгороди, ротонда, клумбы
 │   └── vegetation.rs    прототипы деревьев/кустов, слияние в чанки 64 м
+├── island/            остров и промзона (ассеты и код донора SlavaDobro/Game)
+│   ├── mod.rs         CityRoot, размещение города и промзоны, формирование плато
+│   ├── terrain.rs     height.bin, чанки 8×8, плато города/промзоны, русло реки
+│   ├── terrain_material.rs  массивы фототекстур (трава/земля/скалы/песок/снег)
+│   ├── water.rs       симуляция мелководья (virtual pipes) и меш воды/моря
+│   ├── environment.rs trees.glb, кусты и камни по острову
+│   ├── vehicles.rs    припаркованные машины из cars/*.glb
+│   └── industry.rs    склады, завод, теплостанция, гаражи, фуры, дым
 ├── env/
-│   ├── sky.rs           SkyMaterial (кастомный материал) + inside-out сфера неба
-│   └── lighting.rs      DayCycle, солнце/луна, ambient, туман, свет неба, emissive, лампы
-├── camera.rs          орбитальная камера, ввод, фиксированные ракурсы из CLI
+│   └── lighting.rs    DayCycle, атмосфера Earth, солнце/луна в люксах, emissive, лампы
+├── camera.rs          орбитальная камера, ввод, атмосфера/AgX/Bloom/SSAO/TAA
 ├── ui.rs              HUD на Bevy UI (часы, фаза дня, скорость, FPS, подсказки)
 └── dev.rs             разбор CLI-флагов, скриншоты, бенчмарк, таймер выхода
 assets/
-├── shaders/sky.wgsl   самодостаточный WGSL-фрагмент неба (градиент, солнце, луна, звёзды, fbm-облака)
+├── terrain/           height.bin, water.bin, springs.txt (CC0)
+├── textures/          фототекстуры Poly Haven, карты листвы/машин, CREDITS.md
+├── models/            trees.glb, cars/{classic,modern,wedge}.glb
+├── shaders/           terrain.wesl, water.wesl
 └── fonts/             DejaVu Sans / Bold (кириллица)
 ```
 
@@ -142,9 +155,15 @@ Materials → Plan → Terrain → Infrastructure → Buildings → Props → Ve
 - `water` — процедурная normal map 128² + полупрозрачность; `pool_water` / `jet` — фонтаны.
 - `window_warm` / `window_cool` / `window_dark` — стекло; ночью emissive растёт.
 - `lamp_glow` / `lamp_cool`, `neon[i]` — плафоны и неон; emissive анимируется в `lighting.rs`.
-- `SkyMaterial` — кастомный `Material` (`AsBindGroup`, `#[uniform(0)] SkyUniform`),
-  фрагментный шейдер `assets/shaders/sky.wgsl` (bind group 3, binding 0).
-  Сфера неба — inside-out меш радиуса `SKY_RADIUS`, ребёнок камеры, без теней.
+- `TerrainMaterial` — `ExtendedMaterial<StandardMaterial, TerrainExtension>`,
+  шейдер `assets/shaders/terrain.wesl`: фотослои (трава, земля, скалы, песок, снег)
+  смешиваются по весам вершин (песок/земляные работы/дно) и по уклону/высоте.
+- `WaterMaterial` — `ExtendedMaterial<StandardMaterial, WaterExtension>`,
+  шейдер `assets/shaders/water.wesl`: глубина, течение, рябь, пена и прозрачность.
+- `asphalt` — `asphalt_02` (diff/normal/ARM) для проезжей части города и промзоны.
+- `SkyMaterial` (старый `env/sky.rs` и `assets/shaders/sky.wgsl`) больше не используется:
+  небо рисует `Atmosphere::earth` Bevy с `AtmosphereSettings` и
+  `AtmosphereEnvironmentMapLight` на камере.
 
 ### Модель суток
 
@@ -153,11 +172,14 @@ Materials → Plan → Terrain → Infrastructure → Buildings → Props → Ve
   `sun_factor`, `moon_factor`, `win_factor`.
 - Палитры `day` / `sunset` / `night` смешиваются в `Pal::mix3`; из них получаются цвета
   неба, солнца, облаков, ambient, тумана и directional-света.
-- Солнце: `DirectionalLight` до 42 000 lux с 4 каскадами теней; луна: до 2 600 lux без теней.
-- Туман: `DistanceFog::ExponentialSquared`, плотность зависит от времени суток.
-- Каждый кадр обновляются: `DirectionalLight` (солнце/луна), `GlobalAmbientLight`,
-  `DistanceFog`, `SkyUniform` (включая позицию камеры), `PointLight` фонарей
-  (`base_intensity * lamp`), emissive окон, фонарей, неона и воды фонтанов.
+- Солнце: физический `DirectionalLight` (raw sunlight в люксах, `SunDisk::EARTH`,
+  2 каскада теней до 700 м), краснеющее у горизонта; луна: до 220 lux без теней.
+- Камера: `Exposure::SUNLIGHT` (EV100 = 15), `Tonemapping::AgX`, `Bloom::NATURAL`,
+  SSAO (Medium), TAA (MSAA выключен).
+- Каждый кадр обновляются: `DirectionalLight` (солнце/луна), `PointLight` фонарей
+  (`base_intensity * lamp * LAMP_GAIN`), emissive окон, фонарей, неона и воды фонтанов
+  (масштабированы под физическую экспозицию).
+- `SetupSet::Terrain` также строит рельеф острова и меш воды; вода симулируется в `Update`.
 
 ### Как расширять
 
@@ -176,7 +198,9 @@ Materials → Plan → Terrain → Infrastructure → Buildings → Props → Ve
 
 - Генерация плана: ~50–65 мс; в городе 119 зданий, 3 806 деревьев, 227 фонарей
   (93 с реальным источником света), 58 скамеек, 177 клумб, 4 фонтана, 20 дорог.
-- Рендер 1600×900 на GTX 1060 (Vulkan): ~57–60 FPS (упор в vsync).
+- Рендер 1600×900 на GTX 1060 (Vulkan): ~50–60 FPS, цель 60 (vsync); на фоне
+  нагрузки системы возможны кратковременные просадки. Днём точечные источники
+  фонарей скрываются из рендера, в шейдерах воды и рельефа есть быстрые ветки.
 
 ## Возможные следующие шаги
 

@@ -5,8 +5,7 @@ use bevy::prelude::*;
 
 use crate::city::materials::CityMaterials;
 use crate::city::mesh_builder::MeshBuilder;
-use crate::config::*;
-use crate::plan::{river_offset_point, CityPlan};
+use crate::plan::CityPlan;
 use crate::util::color::{hex, palette::*};
 
 pub fn spawn_terrain(
@@ -14,53 +13,9 @@ pub fn spawn_terrain(
     mut meshes: ResMut<Assets<Mesh>>,
     mats: Res<CityMaterials>,
     plan: Res<CityPlan>,
+    root: Res<crate::island::CityRoot>,
 ) {
-    // ---- Grass ground ---------------------------------------------------------
-    // The riverside strip is built from two explicit edge curves (no folding
-    // along the meandering river); the far land is two straight ribbons. The
-    // river channel between the strips stays open for water and quays.
-    const NEAR_STRIP: f32 = 84.0;
-    for side in [-1.0f32, 1.0f32] {
-        let mut inner = Vec::new();
-        let mut outer = Vec::new();
-        let mut x = -GROUND_HALF_X;
-        while x <= GROUND_HALF_X + 0.001 {
-            inner.push(river_offset_point(x, side * (RIVER_HALF_WIDTH + 0.75)));
-            outer.push(river_offset_point(x, side * (RIVER_HALF_WIDTH + NEAR_STRIP)));
-            x += 4.0;
-        }
-        let mut b = MeshBuilder::new();
-        b.add_strip_uv(&inner, &outer, 0.0, Color::WHITE, Some(9.0));
-        let mesh = meshes.add(b.build());
-        commands.spawn((
-            Name::new("GrassGround"),
-            Mesh3d(mesh),
-            MeshMaterial3d(mats.grass.clone()),
-        ));
-    }
-    {
-        // Far land: north and south of the riverside strips, slightly lower to
-        // avoid z-fighting where the two meshes overlap.
-        let mut far = MeshBuilder::new();
-        let far_y = -0.12;
-        let z_far = GROUND_HALF_Z + 20.0;
-        let z_near = NEAR_STRIP + 4.0;
-        let (z0, z1) = (-z_far, -z_near);
-        let (zc, w) = ((z0 + z1) * 0.5, z1 - z0);
-        let line_n: Vec<Vec2> = (-15..=15).map(|i| Vec2::new(i as f32 * 100.0, zc)).collect();
-        far.add_ribbon(&line_n, w, far_y, Color::WHITE, Some(9.0));
-        let (z0, z1) = (z_near, z_far);
-        let (zc, w) = ((z0 + z1) * 0.5, z1 - z0);
-        let line_s: Vec<Vec2> = (-15..=15).map(|i| Vec2::new(i as f32 * 100.0, zc)).collect();
-        far.add_ribbon(&line_s, w, far_y, Color::WHITE, Some(9.0));
-        let mesh = meshes.add(far.build());
-        commands.spawn((
-            Name::new("GrassFarGround"),
-            Mesh3d(mesh),
-            MeshMaterial3d(mats.grass.clone()),
-        ));
-    }
-
+    let root = root.0;
     // ---- Formal raised lawn parterres (on plazas and in parks) ---------------
     let mut lawns = MeshBuilder::new();
     let grass_a = hex(0x5F9A3C);
@@ -90,10 +45,38 @@ pub fn spawn_terrain(
         // Stone kerb around the lawn.
         let w = 0.32;
         let h = 0.24;
-        add_kerb(&mut lawns, Rect::from_corners(r.min, vec2(r.max.x, r.min.y + w)), 0.0, h, rim, rim_side);
-        add_kerb(&mut lawns, Rect::from_corners(vec2(r.min.x, r.max.y - w), r.max), 0.0, h, rim, rim_side);
-        add_kerb(&mut lawns, Rect::from_corners(vec2(r.min.x, r.min.y + w), vec2(r.min.x + w, r.max.y - w)), 0.0, h, rim, rim_side);
-        add_kerb(&mut lawns, Rect::from_corners(vec2(r.max.x - w, r.min.y + w), vec2(r.max.x, r.max.y - w)), 0.0, h, rim, rim_side);
+        add_kerb(
+            &mut lawns,
+            Rect::from_corners(r.min, vec2(r.max.x, r.min.y + w)),
+            0.0,
+            h,
+            rim,
+            rim_side,
+        );
+        add_kerb(
+            &mut lawns,
+            Rect::from_corners(vec2(r.min.x, r.max.y - w), r.max),
+            0.0,
+            h,
+            rim,
+            rim_side,
+        );
+        add_kerb(
+            &mut lawns,
+            Rect::from_corners(vec2(r.min.x, r.min.y + w), vec2(r.min.x + w, r.max.y - w)),
+            0.0,
+            h,
+            rim,
+            rim_side,
+        );
+        add_kerb(
+            &mut lawns,
+            Rect::from_corners(vec2(r.max.x - w, r.min.y + w), vec2(r.max.x, r.max.y - w)),
+            0.0,
+            h,
+            rim,
+            rim_side,
+        );
     }
     if !lawns.is_empty() {
         let mesh = meshes.add(lawns.build());
@@ -101,6 +84,7 @@ pub fn spawn_terrain(
             Name::new("LawnParterres"),
             Mesh3d(mesh),
             MeshMaterial3d(mats.matte.clone()),
+            ChildOf(root),
         ));
     }
 }

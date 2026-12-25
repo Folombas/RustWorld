@@ -51,7 +51,10 @@ pub fn river_bank_polyline(x0: f32, x1: f32, step: f32, side: f32, dist: f32) ->
     let mut x = x0;
     while x <= x1 + 0.001 {
         let xc = x.min(x1);
-        pts.push(river_offset_point(xc, side * (crate::config::RIVER_HALF_WIDTH + dist)));
+        pts.push(river_offset_point(
+            xc,
+            side * (crate::config::RIVER_HALF_WIDTH + dist),
+        ));
         x += step;
     }
     pts
@@ -126,8 +129,15 @@ pub enum PlazaKind {
 
 #[derive(Clone, Debug)]
 pub enum PlazaSpec {
-    Rect { rect: Rect, kind: PlazaKind },
-    Disc { center: Vec2, radius: f32, kind: PlazaKind },
+    Rect {
+        rect: Rect,
+        kind: PlazaKind,
+    },
+    Disc {
+        center: Vec2,
+        radius: f32,
+        kind: PlazaKind,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -293,10 +303,18 @@ pub struct FountainSpec {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BedShape {
     /// Axis aligned with the bed's local frame (long axis along local X).
-    Rect { w: f32, d: f32 },
-    Round { r: f32 },
+    Rect {
+        w: f32,
+        d: f32,
+    },
+    Round {
+        r: f32,
+    },
     /// Circular flower ring (e.g. around a fountain or rotunda).
-    Ring { inner: f32, outer: f32 },
+    Ring {
+        inner: f32,
+        outer: f32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -1,7 +1,7 @@
-//! Environment: sky dome material and the day–night lighting system.
+//! Environment: the physical day–night lighting system and water animation.
 
 pub mod lighting;
-pub mod sky;
+pub mod water;
 
 use bevy::prelude::*;
 
@@ -11,13 +11,16 @@ pub struct EnvPlugin;
 
 impl Plugin for EnvPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(MaterialPlugin::<sky::SkyMaterial>::default())
-            .init_resource::<lighting::DayCycle>()
-            .insert_resource(GlobalAmbientLight::default())
+        app.init_resource::<lighting::DayCycle>()
+            // Ambient light now comes from the physical sky (AtmosphereEnvironmentMapLight).
+            .insert_resource(GlobalAmbientLight::NONE)
+            .add_systems(Startup, lighting::setup_lights.in_set(SetupSet::Environment))
             .add_systems(
-                Startup,
-                (sky::setup_sky, lighting::setup_lights).in_set(SetupSet::Environment),
-            )
-            .add_systems(Update, lighting::update_environment);
+                Update,
+                (
+                    lighting::update_environment,
+                    water::animate_water.after(lighting::update_environment),
+                ),
+            );
     }
 }

@@ -9,8 +9,6 @@ use bevy::render::render_resource::{AsBindGroup, PrimitiveTopology, ShaderType};
 use bevy::shader::ShaderRef;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-
-
 /// Keep in sync with `SkyUniform` in `assets/shaders/sky.wgsl` (10 × vec4).
 #[derive(Clone, Copy, Debug, ShaderType)]
 pub struct SkyUniform {
@@ -98,7 +96,10 @@ pub fn build_sky_sphere(radius: f32) -> Mesh {
             indices.extend_from_slice(&[a, c, b, a, d, c]);
         }
     }
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
