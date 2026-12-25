@@ -179,9 +179,8 @@ Materials → Plan → Terrain → Infrastructure → Buildings → Props → Ve
 - `WaterMaterial` — `ExtendedMaterial<StandardMaterial, WaterExtension>`,
   шейдер `assets/shaders/water.wesl`: глубина, течение, рябь, пена и прозрачность.
 - `asphalt` — `asphalt_02` (diff/normal/ARM) для проезжей части города и промзоны.
-- `SkyMaterial` (старый `env/sky.rs` и `assets/shaders/sky.wgsl`) больше не используется:
-  небо рисует `Atmosphere::earth` Bevy с `AtmosphereSettings` и
-  `AtmosphereEnvironmentMapLight` на камере.
+- Небо рисует `Atmosphere::earth` Bevy с `AtmosphereSettings` и
+  `AtmosphereEnvironmentMapLight` на камере (старый купольный шейдер удалён).
 
 ### Модель суток
 
@@ -210,7 +209,7 @@ Materials → Plan → Terrain → Infrastructure → Buildings → Props → Ve
   места в `OccupancyGrid`) + спавн в `city/props.rs` или `world/infrastructure.rs`.
   Готовые пропы: статуи (`StatueSpec`), мусор/гаражи (`JunkSpec`).
 - **Новый материал**: поле в `CityMaterials` и создание в `setup_materials`.
-- **Новый шейдер/эффект**: по образцу `env/sky.rs` (`Material` + `MaterialPlugin`).
+- **Новый шейдер/эффект**: по образцу `island/terrain_material.rs` (`Material` + `MaterialPlugin`).
 - **Геймплей**: `CityPlan` и `DayCycle` уже отделены от рендера — логику (стройка,
   жители, транспорт, экономика) можно добавлять отдельными плагинами в `Update`,
   читающими план и время.

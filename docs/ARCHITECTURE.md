@@ -45,8 +45,7 @@ src/
 ├── env/
 │   ├── mod.rs         EnvPlugin
 │   ├── lighting.rs    DayCycle, Atmosphere, солнце/луна в люксах, emissive, лампы
-│   ├── water.rs       анимация UV воды городской реки и фонтанов
-│   └── sky.rs         ⚠ МЁРТВЫЙ КОД: модуль не объявлен в mod.rs (техдолг)
+│   └── water.rs       анимация UV воды городской реки и фонтанов
 └── examples/minimal.rs  минимальная sanity-сцена (куб + плоскость)
 ```
 
@@ -133,9 +132,9 @@ island/water::simulate → update_water_mesh → update_water_lighting
 - `DevOptions` — разобранные CLI-флаги.
 - Маркеры: `LampLight { base_intensity }`, `SunLight`, `MoonLight`, `HudRoot`…
 
-## 6. Мёртвый код и техдолг (актуально на аудит)
+## 6. Техдолг (актуально на аудит 2026-12-25)
 
-- `src/env/sky.rs` и `assets/shaders/sky.wgsl` — старый купольный шейдер неба;
-  модуль `sky` **не объявлен** в `env/mod.rs`, код не компилируется и не используется.
-  Небо рисует `Atmosphere::earth` Bevy. Рекомендация: удалить.
+- ~~`src/env/sky.rs` + `assets/shaders/sky.wgsl`~~ — мёртвый купольный шейдер неба
+  **удалён** (коммит «chore: remove dead sky shader code»). Небо рисует
+  `Atmosphere::earth` Bevy.
 - `--screenshot` (`dev.rs` + Bevy Screenshot API) не сохраняет файл — см. SPECIFICATION §8.
