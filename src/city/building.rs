@@ -1895,12 +1895,12 @@ fn build_panel_block(m: &mut BuildingMeshes, spec: &BuildingSpec, rng: &mut Rng)
         );
     }
 
-    // Window grid. Slum windows are mostly dark/cool, few warm lights.
+    // Window grid. Slum windows are mostly dark, few warm lights (bleak look).
     let pick_kind = |rng: &mut Rng| -> WinKind {
         let r = rng.unit();
-        if r < 0.22 {
+        if r < 0.12 {
             WinKind::Warm
-        } else if r < 0.58 {
+        } else if r < 0.35 {
             WinKind::Cool
         } else {
             WinKind::Dark
