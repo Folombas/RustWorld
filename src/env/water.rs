@@ -30,6 +30,15 @@ pub fn animate_water(
         );
     }
 
+    // Pond: calm water, slow gentle drift (no rotation).
+    if let Some(mut m) = std_mats.get_mut(&mats.pond_water) {
+        m.uv_transform = Affine2::from_scale_angle_translation(
+            Vec2::splat(1.5),
+            0.0,
+            Vec2::new(t * 0.008, t * 0.005),
+        );
+    }
+
     // Fountain jets: gentle brightness pulse ("boiling" water).
     let pulse = 0.84 + 0.16 * (t * 5.2).sin();
     if let Some(mut m) = std_mats.get_mut(&mats.jet) {

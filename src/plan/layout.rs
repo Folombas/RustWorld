@@ -204,9 +204,12 @@ impl PlanBuilder {
 
     fn add_pond(&mut self, pos: Vec2, radius: f32, water_y: f32, depth: f32) {
         self.occ.reserve_circle(pos, radius + 1.5);
-        self.plan
-            .ponds
-            .push(PondSpec { pos, radius, water_y, depth });
+        self.plan.ponds.push(PondSpec {
+            pos,
+            radius,
+            water_y,
+            depth,
+        });
     }
 
     fn add_bed(&mut self, pos: Vec2, yaw: f32, shape: BedShape, palette: usize, rim: bool) {

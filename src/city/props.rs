@@ -37,6 +37,7 @@ pub fn spawn_props(
     let mut warm = MeshBuilder::new();
     let mut cool = MeshBuilder::new();
     let mut pool = MeshBuilder::new();
+    let mut pond = MeshBuilder::new();
     let mut jet = MeshBuilder::new();
 
     // ---- Lamps ---------------------------------------------------------------
@@ -87,8 +88,8 @@ pub fn spawn_props(
     }
 
     // ---- Ponds ---------------------------------------------------------------
-    for pond in &plan.ponds {
-        add_pond(&mut matte, &mut pool, pond);
+    for pond_spec in &plan.ponds {
+        add_pond(&mut matte, &mut pond, pond_spec);
     }
 
     // ---- Pickets fences -------------------------------------------------------
@@ -152,6 +153,14 @@ pub fn spawn_props(
         &mut pool,
         &mats.pool_water,
         "FountainWater",
+        root,
+    );
+    spawn_mesh(
+        &mut commands,
+        &mut meshes,
+        &mut pond,
+        &mats.pond_water,
+        "PondWater",
         root,
     );
     spawn_mesh(

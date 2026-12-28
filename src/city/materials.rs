@@ -27,6 +27,8 @@ pub struct CityMaterials {
     pub water: Handle<StandardMaterial>,
     /// Fountain basin water.
     pub pool_water: Handle<StandardMaterial>,
+    /// Pond water (decorative pond, calmer surface).
+    pub pond_water: Handle<StandardMaterial>,
     /// Fountain jets.
     pub jet: Handle<StandardMaterial>,
     /// Lamp glass caps (warm classical lanterns).
@@ -143,6 +145,7 @@ fn make_image(width: u32, height: u32, data: Vec<u8>, srgb: bool, repeat: bool) 
 }
 
 /// Tileable water normal map generated from a noise height field.
+/// Higher resolution and more octaves for finer ripples.
 fn generate_water_normal_map(size: u32) -> Image {
     let n = size as usize;
     let mut heights = vec![0.0f32; n * n];
@@ -150,11 +153,14 @@ fn generate_water_normal_map(size: u32) -> Image {
         for x in 0..n {
             let u = x as f32 / size as f32;
             let v = y as f32 / size as f32;
-            let a = fbm(u, v, 4, 4, 301);
-            let b = fbm(u + 0.137, v + 0.271, 9, 3, 733);
-            let c = (u * std::f32::consts::TAU).sin() * 0.5 + 0.5;
-            let d = (v * std::f32::consts::TAU * 2.0 + a * 3.0).sin() * 0.5 + 0.5;
-            heights[y * n + x] = a * 0.55 + b * 0.3 + c * d * 0.15;
+            // Multiple octaves at different scales and offsets for rich detail.
+            let a = fbm(u, v, 6, 5, 301);
+            let b = fbm(u + 0.137, v + 0.271, 12, 4, 733);
+            let c = fbm(u * 2.0 + 0.511, v * 2.0 + 0.113, 24, 3, 917);
+            // Gentle directional waves on top of the noise.
+            let d = (u * std::f32::consts::TAU * 3.0 + a * 4.0).sin() * 0.5 + 0.5;
+            let e = (v * std::f32::consts::TAU * 5.0 + b * 3.0).sin() * 0.5 + 0.5;
+            heights[y * n + x] = a * 0.4 + b * 0.25 + c * 0.15 + d * e * 0.2;
         }
     }
     let mut data = Vec::with_capacity(n * n * 4);
@@ -165,8 +171,9 @@ fn generate_water_normal_map(size: u32) -> Image {
         for x in 0..n {
             let xi = x as i32;
             let yi = y as i32;
-            let dx = (at(xi + 1, yi) - at(xi - 1, yi)) * 5.5;
-            let dy = (at(xi, yi + 1) - at(xi, yi - 1)) * 5.5;
+            // Stronger gradient for more visible ripples.
+            let dx = (at(xi + 1, yi) - at(xi - 1, yi)) * 8.0;
+            let dy = (at(xi, yi + 1) - at(xi, yi - 1)) * 8.0;
             let normal = Vec3::new(-dx, -dy, 1.0).normalize();
             data.extend_from_slice(&[
                 ((normal.x * 0.5 + 0.5) * 255.0) as u8,
@@ -188,7 +195,7 @@ pub fn setup_materials(
     mut standard: ResMut<Assets<StandardMaterial>>,
     mut images: ResMut<Assets<Image>>,
 ) {
-    let water_normal = images.add(generate_water_normal_map(128));
+    let water_normal = images.add(generate_water_normal_map(256));
 
     let matte = standard.add(StandardMaterial {
         base_color: Color::WHITE,
@@ -242,10 +249,21 @@ pub fn setup_materials(
     let pool_water = standard.add(StandardMaterial {
         base_color: Color::srgb(0.12, 0.5, 0.62),
         emissive: LinearRgba::rgb(0.02, 0.08, 0.12),
-        normal_map_texture: Some(water_normal),
+        normal_map_texture: Some(water_normal.clone()),
         perceptual_roughness: 0.05,
         metallic: 0.15,
         reflectance: 0.8,
+        ..default()
+    });
+
+    // Pond water: calmer, slightly greener, with gentler ripples.
+    let pond_water = standard.add(StandardMaterial {
+        base_color: Color::srgba(0.08, 0.32, 0.28, 0.95),
+        normal_map_texture: Some(water_normal.clone()),
+        perceptual_roughness: 0.08,
+        metallic: 0.1,
+        reflectance: 0.7,
+        alpha_mode: AlphaMode::Blend,
         ..default()
     });
 
@@ -312,6 +330,7 @@ pub fn setup_materials(
         asphalt,
         water,
         pool_water,
+        pond_water,
         jet,
         lamp_glow,
         lamp_cool,
