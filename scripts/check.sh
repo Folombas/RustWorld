@@ -18,4 +18,12 @@ if [[ "${1:-}" == "--release" ]]; then
     cargo check --release
 fi
 
+# Optional Blood tooling checks (skipped if blood is not installed).
+if command -v blood >/dev/null 2>&1; then
+    echo '== blood tools =='
+    (cd tools/blood && blood check && blood test) || exit 1
+else
+    echo 'Blood not installed — skipping Blood checks'
+fi
+
 echo 'All checks passed.'
