@@ -821,7 +821,8 @@ impl PlanBuilder {
 
         // Pond in the NW parterre spot (replaces one lawn).
         // Center of the skipped parterre: x ∈ [-52, -14], z ∈ [-194, -185].
-        self.add_pond(vec2(-33.0, -189.5), 4.5, -0.3, 1.5);
+        // Raised pond: stone banks hold water above ground level (y=0).
+        self.add_pond(vec2(-33.0, -189.5), 4.5, 0.35, 1.2);
 
         // Lamps & benches.
         for sx in [-1.0f32, 1.0f32] {

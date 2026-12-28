@@ -666,52 +666,53 @@ fn add_fountain(
     }
 }
 
-/// Decorative pond: earthen bed, stone/earth banks, water surface.
+/// Decorative pond: raised stone basin holding water above ground level.
 fn add_pond(matte: &mut MeshBuilder, pool: &mut MeshBuilder, p: &PondSpec) {
     let c = p.pos;
     let r = p.radius;
     let water_y = p.water_y;
+    let rim_y = water_y + 0.25; // top of the stone rim, above water
     let bed_y = water_y - p.depth;
+
+    let stone = hex(0x8a7a68);
+    let stone_dark = hex(0x6b5d4a);
+    let stone_light = hex(0xa89880);
+
+    // Outer stone wall: from ground (y=0) up to the rim.
+    add_ring_wall(matte, c, r + 0.6, 0.0, rim_y, 36, false, stone_dark);
+    // Top coping ring.
+    matte.add_ring(
+        Vec3::new(c.x, rim_y, c.y),
+        r - 0.1,
+        r + 0.65,
+        36,
+        stone_light,
+        true,
+    );
+    // Inner wall: from the bed up to the rim (holds the water).
+    add_ring_wall(matte, c, r - 0.1, bed_y, rim_y, 36, true, stone);
 
     // Pond bed: dark silt disc at the bottom.
     matte.add_disc(
         Vec3::new(c.x, bed_y, c.y),
-        r * 0.92,
+        r - 0.15,
         32,
-        hex(0x2a3a2a), // dark mossy silt
+        hex(0x2a3a2a),
         true,
     );
 
-    // Sloped earthen banks from the rim down to the bed.
-    // Outer ring at ground level (y=0), inner ring at water level.
-    let bank_outer = r + 1.2;
-    let bank_inner = r * 0.95;
-    // Outer slope: from y=0.15 (ground) down to water_y.
-    add_ring_wall(matte, c, bank_outer, 0.15, water_y, 36, false, hex(0x6b5d4a));
-    // Top coping: flat earth ring around the pond.
-    matte.add_ring(
-        Vec3::new(c.x, 0.15, c.y),
-        bank_inner,
-        bank_outer,
-        36,
-        hex(0x7a6a52),
-        true,
-    );
-    // Inner slope: from water_y down to the bed.
-    add_ring_wall(matte, c, bank_inner, bed_y, water_y, 36, true, hex(0x4a3f2e));
-
-    // A few stones around the rim for a natural look.
-    for i in 0..8 {
-        let a = i as f32 / 8.0 * TAU + 0.4;
-        let sr = bank_outer + 0.3 + (i % 3) as f32 * 0.2;
-        let sp = Vec3::new(c.x + a.cos() * sr, 0.18, c.y + a.sin() * sr);
-        matte.add_octahedron(sp, 0.25 + (i % 2) as f32 * 0.1, 0.18, hex(0x8a7a68));
+    // A few stones around the outer rim for a natural look.
+    for i in 0..10 {
+        let a = i as f32 / 10.0 * TAU + 0.4;
+        let sr = r + 0.8 + (i % 3) as f32 * 0.15;
+        let sp = Vec3::new(c.x + a.cos() * sr, 0.15, c.y + a.sin() * sr);
+        matte.add_octahedron(sp, 0.22 + (i % 2) as f32 * 0.08, 0.15, stone);
     }
 
-    // Water surface.
+    // Water surface (inside the stone rim, just below the coping).
     pool.add_disc(
         Vec3::new(c.x, water_y, c.y),
-        r * 0.95,
+        r - 0.15,
         36,
         Color::WHITE,
         true,
