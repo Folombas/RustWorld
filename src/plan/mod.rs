@@ -304,6 +304,18 @@ pub struct FountainSpec {
     pub tiers: u8,
 }
 
+/// Decorative pond (decorative water body, not part of the river simulation).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PondSpec {
+    pub pos: Vec2,
+    /// Radius of the water surface.
+    pub radius: f32,
+    /// Water surface height (relative to city plan y=0).
+    pub water_y: f32,
+    /// Depth of the pond basin (for the bed mesh).
+    pub depth: f32,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BedShape {
     /// Axis aligned with the bed's local frame (long axis along local X).
@@ -433,6 +445,7 @@ pub struct PlanStats {
     pub benches: usize,
     pub flower_beds: usize,
     pub fountains: usize,
+    pub ponds: usize,
     pub fences: usize,
     pub roads: usize,
     pub sidewalk_pieces: usize,
@@ -443,7 +456,7 @@ pub struct PlanStats {
 impl PlanStats {
     pub fn report(&self) -> String {
         format!(
-            "buildings={} (historic={}, towers={}, cottages={}, panels={}, malls={}) trees={} lamps={} (lit={}) benches={} beds={} fountains={} fences={} roads={} sidewalk_pieces={} statues={} junk={}",
+            "buildings={} (historic={}, towers={}, cottages={}, panels={}, malls={}) trees={} lamps={} (lit={}) benches={} beds={} fountains={} ponds={} fences={} roads={} sidewalk_pieces={} statues={} junk={}",
             self.buildings,
             self.historic,
             self.towers,
@@ -456,6 +469,7 @@ impl PlanStats {
             self.benches,
             self.flower_beds,
             self.fountains,
+            self.ponds,
             self.fences,
             self.roads,
             self.sidewalk_pieces,
@@ -478,6 +492,7 @@ pub struct CityPlan {
     pub lamps: Vec<LampSpec>,
     pub benches: Vec<BenchSpec>,
     pub fountains: Vec<FountainSpec>,
+    pub ponds: Vec<PondSpec>,
     pub flower_beds: Vec<FlowerBedSpec>,
     pub trees: Vec<TreeSpec>,
     pub fences: Vec<FenceSegment>,

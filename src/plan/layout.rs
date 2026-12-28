@@ -202,6 +202,13 @@ impl PlanBuilder {
             .push(FountainSpec { pos, radius, tiers });
     }
 
+    fn add_pond(&mut self, pos: Vec2, radius: f32, water_y: f32, depth: f32) {
+        self.occ.reserve_circle(pos, radius + 1.5);
+        self.plan
+            .ponds
+            .push(PondSpec { pos, radius, water_y, depth });
+    }
+
     fn add_bed(&mut self, pos: Vec2, yaw: f32, shape: BedShape, palette: usize, rim: bool) {
         let palette = palette % FLOWER_PALETTES.len();
         match shape {
@@ -777,11 +784,15 @@ impl PlanBuilder {
             false,
         );
 
-        // Four parterre lawns with oval beds and trees.
+        // Parterre lawns with oval beds and trees (3 parterres + 1 pond in the NW corner).
         let palettes = [0usize, 3, 1, 2];
         let mut pi = 0;
         for sx in [-1.0f32, 1.0f32] {
             for (z0, z1) in [(-194.0f32, -185.0f32), (-175.0, -163.0)] {
+                // Skip the NW parterre (sx=-1, z0=-194): place the pond there instead.
+                if sx < 0.0 && z0 < -190.0 {
+                    continue;
+                }
                 let (x0, x1) = if sx > 0.0 {
                     (14.0, 52.0)
                 } else {
@@ -807,6 +818,10 @@ impl PlanBuilder {
                 }
             }
         }
+
+        // Pond in the NW parterre spot (replaces one lawn).
+        // Center of the skipped parterre: x ∈ [-52, -14], z ∈ [-194, -185].
+        self.add_pond(vec2(-33.0, -189.5), 4.5, -0.3, 1.5);
 
         // Lamps & benches.
         for sx in [-1.0f32, 1.0f32] {
@@ -2008,6 +2023,7 @@ impl PlanBuilder {
             benches: p.benches.len(),
             flower_beds: p.flower_beds.len(),
             fountains: p.fountains.len(),
+            ponds: p.ponds.len(),
             fences: p.fences.len(),
             roads: p.roads.len(),
             sidewalk_pieces: p.sidewalks.len(),
