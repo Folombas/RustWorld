@@ -825,7 +825,46 @@ impl PlanBuilder {
         // Pond in the NW parterre spot (replaces one lawn).
         // Center of the skipped parterre: x ∈ [-52, -14], z ∈ [-194, -185].
         // Raised pond: stone banks hold water above ground level (y=0).
-        self.add_pond(vec2(-33.0, -189.5), 4.5, 0.35, 1.2);
+        let pond_center = vec2(-33.0, -189.5);
+        let pond_radius = 4.5;
+        self.add_pond(pond_center, pond_radius, 0.35, 1.2);
+
+        // Waterfront promenade around the pond: ring path, benches, lamps, railings.
+        let prom_radius = pond_radius + 3.2; // outside the stone rim (r+0.65)
+        let ring: Vec<Vec2> = (0..=48)
+            .map(|i| {
+                let a = i as f32 / 48.0 * TAU;
+                pond_center + vec2(prom_radius * a.cos(), prom_radius * a.sin())
+            })
+            .collect();
+        self.add_path(ring, 2.8);
+
+        // Benches facing the water (4 around the ring).
+        for i in 0..4 {
+            let a = i as f32 / 4.0 * TAU + 0.4;
+            let bp =
+                pond_center + vec2((pond_radius + 1.8) * a.cos(), (pond_radius + 1.8) * a.sin());
+            let dir = (pond_center - bp).normalize();
+            self.add_bench(bp, yaw_facing(dir));
+        }
+
+        // Garden lamps around the promenade.
+        for i in 0..4 {
+            let a = i as f32 / 4.0 * TAU + 0.4 + TAU / 8.0;
+            let lp =
+                pond_center + vec2((prom_radius + 1.2) * a.cos(), (prom_radius + 1.2) * a.sin());
+            self.add_lamp(lp, LampKind::Garden, true);
+        }
+
+        // Low stone railings at the water's edge (8 segments around the rim).
+        for i in 0..8 {
+            let a0 = i as f32 / 8.0 * TAU;
+            let a1 = (i + 1) as f32 / 8.0 * TAU;
+            let r0 = pond_radius + 0.9;
+            let p0 = pond_center + vec2(r0 * a0.cos(), r0 * a0.sin());
+            let p1 = pond_center + vec2(r0 * a1.cos(), r0 * a1.sin());
+            self.add_hedge(p0, p1, 0.35, 0.55, hex(0x9a8a76));
+        }
 
         // Lamps & benches.
         for sx in [-1.0f32, 1.0f32] {
