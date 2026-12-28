@@ -258,12 +258,11 @@ pub fn setup_materials(
 
     // Pond water: calmer, slightly greener, with gentler ripples.
     let pond_water = standard.add(StandardMaterial {
-        base_color: Color::srgba(0.08, 0.32, 0.28, 0.95),
+        base_color: Color::srgb(0.08, 0.32, 0.28),
         normal_map_texture: Some(water_normal.clone()),
         perceptual_roughness: 0.08,
         metallic: 0.1,
         reflectance: 0.7,
-        alpha_mode: AlphaMode::Blend,
         ..default()
     });
 
