@@ -1,15 +1,21 @@
-//! Orbit / fly-by camera and its input handling.
+//! Camera: orbit (обзор города) и third-person (за игроком).
 //!
-//! The rig is a classic orbit camera around a focus point on the ground:
-//!   * RMB drag — orbit (yaw / pitch)
-//!   * mouse wheel — dolly in / out
-//!   * W A S D / arrows — pan the focus across the ground
-//!   * Q / E — rotate around the focus
-//!   * Shift — move faster
-//!   * Space — toggle slow automatic orbit ("attract mode")
-//!   * R — reset to the default view
+//! Режимы переключаются клавишей V:
+//!   * Orbit — классическая орбитальная камера вокруг точки фокуса
+//!   * ThirdPerson — камера следует за главным героем
 //!
-//! The sky dome is a child of the camera so it always surrounds the viewer.
+//! Orbit-управление:
+//!   * RMB drag — орбита (yaw / pitch)
+//!   * mouse wheel — зум
+//!   * Q / E — поворот вокруг фокуса
+//!   * Space — автооблёт
+//!   * R — сброс
+//!
+//! Third-person управление:
+//!   * WASD — движение героя (относительно камеры)
+//!   * мышь (свободное движение) — вращение камеры вокруг героя
+//!   * колесо — расстояние до камеры
+//!   * Shift — бег
 
 use bevy::{
     anti_alias::taa::TemporalAntiAliasing,
@@ -27,8 +33,20 @@ use bevy::{
 use crate::config::*;
 use crate::dev::DevOptions;
 use crate::island::{CITY_X, CITY_Z};
+use crate::player::Player;
 use crate::state::GameState;
 
+/// Режим камеры.
+#[derive(Resource, Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum CameraMode {
+    /// Орбитальный обзор города (по умолчанию в меню).
+    #[default]
+    Orbit,
+    /// Камера от третьего лица за главным героем.
+    ThirdPerson,
+}
+
+/// Орбитальный rig (используется в режиме Orbit).
 #[derive(Resource, Clone, Debug)]
 pub struct CameraRig {
     pub focus: Vec3,
@@ -64,11 +82,35 @@ impl CameraRig {
     }
 }
 
+/// Third-person камера: следует за игроком.
+#[derive(Resource, Clone, Debug)]
+pub struct ThirdPersonRig {
+    pub yaw: f32,
+    pub pitch: f32,
+    pub distance: f32,
+    pub height: f32,
+    pub fov_deg: f32,
+}
+
+impl Default for ThirdPersonRig {
+    fn default() -> Self {
+        Self {
+            yaw: 0.0,
+            pitch: 0.25,
+            distance: 5.0,
+            height: 1.6,
+            fov_deg: 60.0,
+        }
+    }
+}
+
 pub struct CameraPlugin;
 
 impl Plugin for CameraPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup_camera.in_set(SetupSet::Camera))
+        app.init_resource::<CameraMode>()
+            .init_resource::<ThirdPersonRig>()
+            .add_systems(Startup, setup_camera.in_set(SetupSet::Camera))
             .add_systems(Update, (camera_input, apply_camera).chain());
     }
 }
@@ -142,6 +184,7 @@ fn setup_camera(mut commands: Commands, opts: Res<DevOptions>, state: Res<State<
     commands.insert_resource(rig);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn camera_input(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -149,100 +192,124 @@ fn camera_input(
     motion: Res<AccumulatedMouseMotion>,
     scroll: Res<AccumulatedMouseScroll>,
     state: Res<State<GameState>>,
+    mut mode: ResMut<CameraMode>,
     mut rig: ResMut<CameraRig>,
+    mut tp: ResMut<ThirdPersonRig>,
 ) {
     if rig.locked {
         return;
     }
     let dt = time.delta_secs().min(0.1);
 
-    // Manual control is only available while playing; in the menu the camera
-    // just keeps its slow automatic orbit.
-    if *state.get() == GameState::Playing {
-        // Right mouse drag orbits around the focus.
-        if buttons.pressed(MouseButton::Right) {
-            let d = motion.delta;
-            rig.yaw -= d.x * 0.0032;
-            rig.pitch = (rig.pitch - d.y * 0.0032).clamp(0.05, 1.5);
+    if *state.get() != GameState::Playing {
+        // В меню только автооблёт.
+        if rig.auto_orbit {
+            rig.yaw += 0.055 * dt;
         }
-
-        // Wheel zoom.
-        if scroll.delta.y.abs() > 0.001 {
-            rig.distance = (rig.distance * (1.0 - scroll.delta.y * 0.0013)).clamp(10.0, 1100.0);
-        }
-
-        // Rotation with Q / E (and Left / Right arrows).
-        let rot_speed = 1.1;
-        if keys.pressed(KeyCode::KeyQ) || keys.pressed(KeyCode::ArrowLeft) {
-            rig.yaw += rot_speed * dt;
-        }
-        if keys.pressed(KeyCode::KeyE) || keys.pressed(KeyCode::ArrowRight) {
-            rig.yaw -= rot_speed * dt;
-        }
-
-        // Pan across the ground with WASD / arrow keys.
-        let mut move_dir = Vec2::ZERO;
-        if keys.pressed(KeyCode::KeyW) || keys.pressed(KeyCode::ArrowUp) {
-            move_dir.y -= 1.0; // "forward" is negative local Z rotated by yaw
-        }
-        if keys.pressed(KeyCode::KeyS) || keys.pressed(KeyCode::ArrowDown) {
-            move_dir.y += 1.0;
-        }
-        if keys.pressed(KeyCode::KeyA) {
-            move_dir.x -= 1.0;
-        }
-        if keys.pressed(KeyCode::KeyD) {
-            move_dir.x += 1.0;
-        }
-        if move_dir != Vec2::ZERO {
-            let dir = move_dir.normalize();
-            // Camera forward projected on the ground.
-            let fwd = Vec3::new(-rig.yaw.sin(), 0.0, -rig.yaw.cos());
-            let right = Vec3::new(rig.yaw.cos(), 0.0, -rig.yaw.sin());
-            let speed = rig.distance
-                * 0.5
-                * if keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight) {
-                    2.6
-                } else {
-                    1.0
-                };
-            rig.focus += (fwd * -dir.y + right * dir.x) * speed * dt;
-            // Keep the focus inside the city bounds.
-            rig.focus.x = rig.focus.x.clamp(-430.0, 430.0);
-            rig.focus.z = rig.focus.z.clamp(-400.0, 440.0);
-            rig.focus.y = rig.focus.y.clamp(-8.0, 90.0);
-        }
-
-        if keys.just_pressed(KeyCode::KeyR) {
-            let preserve_lock = rig.locked;
-            *rig = CameraRig::default();
-            rig.locked = preserve_lock;
-        }
-
-        if keys.just_pressed(KeyCode::Space) {
-            rig.auto_orbit = !rig.auto_orbit;
-        }
+        return;
     }
 
-    if rig.auto_orbit {
-        rig.yaw += 0.055 * dt;
+    // Переключение режима камеры: V.
+    if keys.just_pressed(KeyCode::KeyV) {
+        *mode = match *mode {
+            CameraMode::Orbit => CameraMode::ThirdPerson,
+            CameraMode::ThirdPerson => CameraMode::Orbit,
+        };
+        info!("camera: switched to {:?}", *mode);
+    }
+
+    match *mode {
+        CameraMode::Orbit => {
+            // Right mouse drag orbits around the focus.
+            if buttons.pressed(MouseButton::Right) {
+                let d = motion.delta;
+                rig.yaw -= d.x * 0.0032;
+                rig.pitch = (rig.pitch - d.y * 0.0032).clamp(0.05, 1.5);
+            }
+
+            // Wheel zoom.
+            if scroll.delta.y.abs() > 0.001 {
+                rig.distance = (rig.distance * (1.0 - scroll.delta.y * 0.0013)).clamp(10.0, 1100.0);
+            }
+
+            // Rotation with Q / E.
+            let rot_speed = 1.1;
+            if keys.pressed(KeyCode::KeyQ) {
+                rig.yaw += rot_speed * dt;
+            }
+            if keys.pressed(KeyCode::KeyE) {
+                rig.yaw -= rot_speed * dt;
+            }
+
+            if keys.just_pressed(KeyCode::KeyR) {
+                let preserve_lock = rig.locked;
+                *rig = CameraRig::default();
+                rig.locked = preserve_lock;
+            }
+
+            if keys.just_pressed(KeyCode::Space) {
+                rig.auto_orbit = !rig.auto_orbit;
+            }
+
+            if rig.auto_orbit {
+                rig.yaw += 0.055 * dt;
+            }
+        }
+        CameraMode::ThirdPerson => {
+            // Свободное движение мыши вращает камеру вокруг героя.
+            let d = motion.delta;
+            if d != Vec2::ZERO {
+                tp.yaw -= d.x * 0.005;
+                tp.pitch = (tp.pitch + d.y * 0.005).clamp(-0.3, 1.2);
+            }
+
+            // Колесо — расстояние.
+            if scroll.delta.y.abs() > 0.001 {
+                tp.distance = (tp.distance * (1.0 - scroll.delta.y * 0.0013)).clamp(1.5, 15.0);
+            }
+        }
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn apply_camera(
+    mode: Res<CameraMode>,
     rig: Res<CameraRig>,
-    mut cam_q: Query<(&mut Transform, &mut Projection), With<Camera3d>>,
+    tp: Res<ThirdPersonRig>,
+    player_q: Query<&Transform, (With<Player>, Without<Camera3d>)>,
+    mut cam_q: Query<(&mut Transform, &mut Projection), (With<Camera3d>, Without<Player>)>,
 ) {
     let Ok((mut tf, mut proj)) = cam_q.single_mut() else {
         return;
     };
-    let eye = rig.eye();
-    *tf = Transform::from_translation(eye).looking_at(rig.focus, Vec3::Y);
-    if let Projection::Perspective(p) = &mut *proj {
-        let want = rig.fov_deg.to_radians();
-        if (p.fov - want).abs() > 1e-4 {
-            p.fov = want;
+
+    match *mode {
+        CameraMode::Orbit => {
+            let eye = rig.eye();
+            *tf = Transform::from_translation(eye).looking_at(rig.focus, Vec3::Y);
+            if let Projection::Perspective(p) = &mut *proj {
+                let want = rig.fov_deg.to_radians();
+                if (p.fov - want).abs() > 1e-4 {
+                    p.fov = want;
+                }
+            }
+        }
+        CameraMode::ThirdPerson => {
+            if let Ok(player_tf) = player_q.single() {
+                let player_pos = player_tf.translation;
+                let cp = tp.pitch.cos();
+                let offset =
+                    Vec3::new(cp * tp.yaw.sin(), tp.pitch.sin(), cp * tp.yaw.cos()) * tp.distance;
+                let eye = player_pos + Vec3::Y * tp.height + offset;
+                let look_at = player_pos + Vec3::Y * (tp.height * 0.7);
+                *tf = Transform::from_translation(eye).looking_at(look_at, Vec3::Y);
+                if let Projection::Perspective(p) = &mut *proj {
+                    let want = tp.fov_deg.to_radians();
+                    if (p.fov - want).abs() > 1e-4 {
+                        p.fov = want;
+                    }
+                }
+            }
         }
     }
 }

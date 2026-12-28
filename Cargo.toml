@@ -6,7 +6,7 @@ description = "RustWorld — 3D city builder / exploration sandbox on Bevy"
 publish = false
 
 [dependencies]
-bevy = { version = "0.20.1", features = ["dynamic_linking"] }
+bevy = { version = "0.20.1", features = ["dynamic_linking", "jpeg", "png"] }
 # Photorealistic island: heightmap blending noise and terrain/foliage texture decoding.
 noise = "0.9"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }

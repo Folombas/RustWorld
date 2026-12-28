@@ -44,6 +44,7 @@ fn terrain_grids_exist_with_valid_headers() {
 fn models_and_shaders_exist() {
     for rel in [
         "models/trees.glb",
+        "models/hero.glb",
         "models/cars/classic.glb",
         "models/cars/modern.glb",
         "models/cars/wedge.glb",

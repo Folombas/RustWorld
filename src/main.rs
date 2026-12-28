@@ -21,6 +21,7 @@ mod env;
 mod island;
 mod menu;
 mod plan;
+mod player;
 mod state;
 mod ui;
 mod util;
@@ -34,6 +35,7 @@ use config::{SetupSet, WINDOW_HEIGHT, WINDOW_TITLE, WINDOW_WIDTH};
 use dev::DevPlugin;
 use island::IslandPlugin;
 use menu::MenuPlugin;
+use player::PlayerPlugin;
 use state::GameStatePlugin;
 use ui::UiPlugin;
 use world::WorldPlugin;
@@ -79,6 +81,7 @@ fn main() {
         // State must exist before MenuPlugin/UiPlugin add OnEnter systems.
         GameStatePlugin,
         MenuPlugin,
+        PlayerPlugin,
         UiPlugin,
         // DevPlugin needs DayCycle (EnvPlugin) and HudPrefs (UiPlugin).
         DevPlugin,

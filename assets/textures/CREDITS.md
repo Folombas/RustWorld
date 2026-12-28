@@ -27,6 +27,14 @@
 | `trees/pine_tree_01` | сосна: хвоя, кора | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/pine_tree_01 |
 | `trees/tree_small_02` | дуб, берёза, кусты: листья, кора | Rico Cilliers | https://polyhaven.com/a/tree_small_02 |
 
+## Главный герой
+
+`models/hero.glb` — низкополигональный солдат с скелетом (17 костей) и 20 анимациями
+(idle, walk, jog, jump, punch, kick, dance и др.).
+Источник: [mintdotgg/free-animated-3d-characters](https://github.com/mintdotgg/free-animated-3d-characters),
+лицензия **CC0 1.0** (public domain). Модель: `low-poly-soldier.glb`.
+Анимации взяты из открытой коллекции [Mesh2Motion](https://mesh2motion.org/) (CC0).
+
 ## Жители
 
 Модели собраны скриптом `tools/blender/people_generate.py` в расширении Blender
