@@ -234,6 +234,18 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
 - **Скриншот проверен**: герой виден на траве, HUD и управление корректны.
 - **Следующие фазы**: C (утки), D (голуби), E (крысы/собаки/кошки), F (оптимизация).
 
+### Сессия Mistral Vibe, 2026-12-28 (Фаза C: пруд + отладка рендера воды)
+
+- **Пруд у Усадьбы Мэра**: `PondSpec` в плане, `phase_manor_garden` заменяет один
+  партер на пруд (NW угол сада, плановые координаты (-33, -189.5), radius=4.5).
+- **BUG Bevy 0.20.1**: `MeshBuilder.add_disc` mesh НЕ рендерится как standalone
+  entity (frustum culling/Aabb issue), но рендерится внутри большого merged mesh
+  (фонтаны в pool mesh работают). workaround: вода пруда спавнится как отдельный
+  entity с плоским `Cylinder` primitive + `pool_water` material в мировых координатах.
+- **Скриншоты**: xwd захватывает Vulkan окно только после `wmctrl -i -a <id>`
+  (активация окна). Запускать игру через `tools.process.start` с `--exit-after 120`.
+- **Проверки**: 28 тестов зелёные, clippy/fmt чистые. FPS 62-79 в debug.
+
 ## История изменений
 
 - `3c35b98` baseline (до дебага чёрного вида)
