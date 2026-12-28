@@ -1,0 +1,4 @@
+Package {
+    name: "rustworld-blood-tools"
+    entry: "rustworld_tools.main"
+}

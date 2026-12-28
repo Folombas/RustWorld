@@ -1,0 +1,104 @@
+// RustWorld Blood tools: asset contract checker.
+// Checks that required asset files exist, are non-empty, and carry expected magic headers.
+// Usage: blood run -- ../../assets
+
+namespace rustworld_tools
+
+// Required asset with its expected magic header (4 bytes) or empty for text files.
+struct AssetCheck {
+    path: str,
+    magic: str, // 4-char magic, or "" for no magic check
+}
+
+// List of required assets (relative to assets/ directory).
+fn required_assets() -> std.Vec<AssetCheck> {
+    let v = Vec.new<AssetCheck>()
+    v.push(move AssetCheck { path: "terrain/height.bin", magic: "DLHM" })
+    v.push(move AssetCheck { path: "terrain/water.bin", magic: "DLWD" })
+    v.push(move AssetCheck { path: "terrain/springs.txt", magic: "" })
+    v.push(move AssetCheck { path: "models/trees.glb", magic: "glTF" })
+    v.push(move AssetCheck { path: "models/hero.glb", magic: "glTF" })
+    v.push(move AssetCheck { path: "models/cars/classic.glb", magic: "glTF" })
+    v.push(move AssetCheck { path: "models/cars/modern.glb", magic: "glTF" })
+    v.push(move AssetCheck { path: "models/cars/wedge.glb", magic: "glTF" })
+    v.push(move AssetCheck { path: "shaders/terrain.wesl", magic: "" })
+    v.push(move AssetCheck { path: "shaders/water.wesl", magic: "" })
+    v.push(move AssetCheck { path: "fonts/DejaVuSans.ttf", magic: "" })
+    v.push(move AssetCheck { path: "fonts/DejaVuSans-Bold.ttf", magic: "" })
+    v
+}
+
+// Check a single asset file. Returns true if OK, false otherwise.
+fn check_asset(assets_dir: str, check: AssetCheck) -> bool
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed }
+{
+    let full_path = "${assets_dir}/${check.path}"
+    // Read file bytes (propagate IoError on failure).
+    let bytes = try {
+        std.sys.Fs.read(full_path)?
+    } catch { std.sys.IoError { .. } => {
+        std.sys.Stdio.write_out("MISSING: ${check.path}\n")?
+        return false
+    } }
+    if bytes.len() == 0 {
+        std.sys.Stdio.write_out("EMPTY: ${check.path}\n")?
+        return false
+    }
+    // Check magic header if specified.
+    if check.magic != "" {
+        if bytes.len() < 4 {
+            std.sys.Stdio.write_out("TRUNCATED: ${check.path}\n")?
+            return false
+        }
+        let magic_bytes = bytes.slice(0, 4)
+        let magic_str = magic_bytes.to_str()?
+        if magic_str != check.magic {
+            std.sys.Stdio.write_out(
+                "BAD MAGIC: ${check.path} expected ${check.magic} got ${magic_str}\n"
+            )?
+            return false
+        }
+    }
+    std.sys.Stdio.write_out("OK: ${check.path}\n")?
+    true
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        // Get assets directory from args or use default.
+        let args = std.os.args()
+        let assets_dir = if args.len() > 0 { args[0] } else { "../../assets" }
+
+        std.sys.Stdio.write_out("Checking assets in: ${assets_dir}\n")?
+
+        let checks = required_assets()
+        let all_ok = true
+        for check in checks {
+            let ok = try { check_asset(assets_dir, check)? } catch { _ => false }
+            if !ok {
+                all_ok = false
+            }
+        }
+
+        if all_ok {
+            std.sys.Stdio.write_out("All asset checks passed.\n")?
+        } else {
+            std.sys.Stdio.write_out("Some asset checks FAILED.\n")?
+        }
+    }
+}
+
+// Tests for the asset checker logic.
+test "required_assets_not_empty" {
+    let checks = required_assets()
+    assert checks.len() > 0
+}
+
+test "asset_check_structure" {
+    let checks = required_assets()
+    // First check should be height.bin with DLHM magic.
+    let first = checks[0]
+    assert first.path == "terrain/height.bin"
+    assert first.magic == "DLHM"
+}
