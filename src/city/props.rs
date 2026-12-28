@@ -88,7 +88,21 @@ pub fn spawn_props(
 
     // ---- Ponds ---------------------------------------------------------------
     for pond_spec in &plan.ponds {
-        add_pond(&mut matte, &mut pool, pond_spec);
+        add_pond(&mut matte, pond_spec);
+        // Spawn pond water as a separate flat cylinder entity (add_disc meshes from
+        // MeshBuilder do not render as standalone entities in Bevy 0.20.1 —
+        // a known issue we worked around; see AI_CONTEXT.md).
+        let world_x = crate::island::CITY_X + crate::island::CITY_SCALE * pond_spec.pos.x;
+        let world_z = crate::island::CITY_Z + crate::island::CITY_SCALE * pond_spec.pos.y;
+        let world_y = crate::island::CITY_SCALE * pond_spec.water_y;
+        let water_radius = (pond_spec.radius - 0.15) * crate::island::CITY_SCALE;
+        let water_mesh = meshes.add(bevy::prelude::Cylinder::new(water_radius, 0.05));
+        commands.spawn((
+            Name::new("PondWater"),
+            Mesh3d(water_mesh),
+            MeshMaterial3d(mats.pool_water.clone()),
+            Transform::from_xyz(world_x, world_y, world_z),
+        ));
     }
 
     // ---- Pickets fences -------------------------------------------------------
@@ -667,7 +681,8 @@ fn add_fountain(
 }
 
 /// Decorative pond: raised stone basin holding water above ground level.
-fn add_pond(matte: &mut MeshBuilder, pool: &mut MeshBuilder, p: &PondSpec) {
+/// Water surface is spawned separately as a flat cuboid (see spawn_props).
+fn add_pond(matte: &mut MeshBuilder, p: &PondSpec) {
     let c = p.pos;
     let r = p.radius;
     let water_y = p.water_y;
@@ -708,15 +723,6 @@ fn add_pond(matte: &mut MeshBuilder, pool: &mut MeshBuilder, p: &PondSpec) {
         let sp = Vec3::new(c.x + a.cos() * sr, 0.15, c.y + a.sin() * sr);
         matte.add_octahedron(sp, 0.22 + (i % 2) as f32 * 0.08, 0.15, stone);
     }
-
-    // Water surface (inside the stone rim, just below the coping).
-    pool.add_disc(
-        Vec3::new(c.x, water_y, c.y),
-        r - 0.15,
-        36,
-        Color::WHITE,
-        true,
-    );
 }
 
 fn add_stem(matte: &mut MeshBuilder, c: Vec2, y0: f32, h: f32, r: f32, color: Color) {

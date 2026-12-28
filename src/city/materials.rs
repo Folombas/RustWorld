@@ -248,7 +248,6 @@ pub fn setup_materials(
 
     let pool_water = standard.add(StandardMaterial {
         base_color: Color::srgb(0.12, 0.5, 0.62),
-        emissive: LinearRgba::rgb(0.02, 0.08, 0.12),
         normal_map_texture: Some(water_normal.clone()),
         perceptual_roughness: 0.05,
         metallic: 0.15,
