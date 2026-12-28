@@ -212,6 +212,28 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
   (утки 3-5, голуби 5-8, крысы 3-5, собаки/кошки 2-3 each), ассеты из CC0-источников.
 - **Следующий шаг**: Фаза B — главный герой (модель из `tim3692468-pixel/humans`, CC0).
 
+### Сессия Mistral Vibe, 2026-12-28 (Фаза B: главный герой — пешеход)
+
+- **Модель героя**: `assets/models/hero.glb` — low-poly-soldier из
+  `mintdotgg/free-animated-3d-characters` (CC0 1.0). Скелет 17 костей, 20 анимаций
+  (idle-a, walk, jog, jump-2, punch-cross, kick-roundhouse, dances...). Лицензия
+  зафиксирована в `assets/textures/CREDITS.md`.
+- **Новый плагин `src/player.rs`** (`PlayerPlugin`):
+  - Спавн героя в центре города (CITY_X=190, CITY_Z+20=100) после загрузки GLTF
+  - Движение WASD относительно камеры (walk 2.5 м/с, jog 6.0 м/с со Shift)
+  - Анимации: idle / walk / jog с переключением через `AnimationTransitions`
+    (Bevy 0.20 API: `AnimationGraph::from_clips` + `AnimationGraphHandle`)
+  - Поворот модели по направлению движения
+- **Камера `src/camera.rs` переработана**: два режима — `Orbit` (обзор города)
+  и `ThirdPerson` (за игроком). Переключение клавишей **V**. WASD больше не
+  панорамирует камеру — теперь двигает героя.
+- **Cargo.toml**: добавлены features `jpeg`, `png` для bevy (hero.glb содержит
+  JPEG-текстуры).
+- **Проверки**: `cargo check` чистый, `cargo test` 28/28 зелёные, clippy `-D warnings`
+  чистый, `cargo fmt` отформатирован. FPS 56-60 в debug на GTX 1060.
+- **Скриншот проверен**: герой виден на траве, HUD и управление корректны.
+- **Следующие фазы**: C (утки), D (голуби), E (крысы/собаки/кошки), F (оптимизация).
+
 ## История изменений
 
 - `3c35b98` baseline (до дебага чёрного вида)
