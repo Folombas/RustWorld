@@ -44,6 +44,62 @@ impl Default for DayCycle {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Time of day phases (for music / lighting logic)
+// ---------------------------------------------------------------------------
+
+/// Фаза суток для логики музыки и освещения.
+///
+/// Фазы фиксированные по 6 игровых часов (по решению пользователя 2026-12-29):
+/// - `Night`:   0:00 – 6:00
+/// - `Morning`: 6:00 – 12:00
+/// - `Day`:     12:00 – 18:00
+/// - `Evening`: 18:00 – 24:00
+///
+///-note: фазы не идеально совпадают с реальным закатом (SUNSET_HOUR=21),
+/// но дают равные 6-часовые интервалы для кроссфейда музыки.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum TimeOfDayPhase {
+    Night,
+    Morning,
+    Day,
+    Evening,
+}
+
+impl TimeOfDayPhase {
+    /// Определяет фазу по часу суток [0, 24).
+    pub fn from_hour(hour: f32) -> Self {
+        let h = hour.rem_euclid(24.0);
+        if h < 6.0 {
+            TimeOfDayPhase::Night
+        } else if h < 12.0 {
+            TimeOfDayPhase::Morning
+        } else if h < 18.0 {
+            TimeOfDayPhase::Day
+        } else {
+            TimeOfDayPhase::Evening
+        }
+    }
+
+    /// Путь к будущему аудиофайлу Suno для этой фазы.
+    /// Файлы пока не exist — это задел для последующего подключения.
+    pub fn music_asset_path(self) -> &'static str {
+        match self {
+            TimeOfDayPhase::Night => "audio/suno/night.ogg",
+            TimeOfDayPhase::Morning => "audio/suno/morning.ogg",
+            TimeOfDayPhase::Day => "audio/suno/day.ogg",
+            TimeOfDayPhase::Evening => "audio/suno/evening.ogg",
+        }
+    }
+}
+
+impl DayCycle {
+    /// Текущая фаза суток на основе `hour`.
+    pub fn phase(&self) -> TimeOfDayPhase {
+        TimeOfDayPhase::from_hour(self.hour)
+    }
+}
+
 #[derive(Component)]
 pub struct SunLight;
 
@@ -146,6 +202,7 @@ pub fn update_environment(
     mats: Res<CityMaterials>,
     mut lamp_lights: Query<(&mut PointLight, &LampLight, &mut Visibility)>,
     mut last_hour: Local<f32>,
+    mut last_phase: Local<Option<TimeOfDayPhase>>,
 ) {
     let hour = cycle.hour;
     // Every output below is a pure function of `hour`. When the clock is paused
@@ -155,6 +212,18 @@ pub fn update_environment(
         return;
     }
     *last_hour = hour;
+
+    // Log phase transitions (for music / lighting logic groundwork).
+    let phase = cycle.phase();
+    if *last_phase != Some(phase) {
+        info!(
+            "time: phase changed to {:?} at hour {:.2} (music: {})",
+            phase,
+            hour,
+            phase.music_asset_path()
+        );
+        *last_phase = Some(phase);
+    }
 
     // ---- Sun & moon geometry ---------------------------------------------------
     let s = (hour - SUNRISE_HOUR) / (SUNSET_HOUR - SUNRISE_HOUR);
@@ -316,6 +385,93 @@ mod tests {
         assert_eq!(smoothstep(0.0, 1.0, 1.0), 1.0);
         assert_eq!(smoothstep(0.0, 1.0, 2.0), 1.0);
         assert!((smoothstep(0.0, 1.0, 0.5) - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn time_of_day_phase_boundaries() {
+        // Night: [0, 6)
+        assert_eq!(TimeOfDayPhase::from_hour(0.0), TimeOfDayPhase::Night);
+        assert_eq!(TimeOfDayPhase::from_hour(5.999), TimeOfDayPhase::Night);
+        // Morning: [6, 12)
+        assert_eq!(TimeOfDayPhase::from_hour(6.0), TimeOfDayPhase::Morning);
+        assert_eq!(TimeOfDayPhase::from_hour(11.999), TimeOfDayPhase::Morning);
+        // Day: [12, 18)
+        assert_eq!(TimeOfDayPhase::from_hour(12.0), TimeOfDayPhase::Day);
+        assert_eq!(TimeOfDayPhase::from_hour(17.999), TimeOfDayPhase::Day);
+        // Evening: [18, 24)
+        assert_eq!(TimeOfDayPhase::from_hour(18.0), TimeOfDayPhase::Evening);
+        assert_eq!(TimeOfDayPhase::from_hour(23.999), TimeOfDayPhase::Evening);
+    }
+
+    #[test]
+    fn time_of_day_phase_handles_wraparound() {
+        // Hours outside [0, 24) must wrap correctly via rem_euclid(24)
+        assert_eq!(TimeOfDayPhase::from_hour(24.0), TimeOfDayPhase::Night); // 24 → 0
+        assert_eq!(TimeOfDayPhase::from_hour(30.0), TimeOfDayPhase::Morning); // 30 → 6
+        assert_eq!(TimeOfDayPhase::from_hour(-1.0), TimeOfDayPhase::Evening); // -1 → 23
+        assert_eq!(TimeOfDayPhase::from_hour(-6.0), TimeOfDayPhase::Evening); // -6 → 18
+        assert_eq!(TimeOfDayPhase::from_hour(-12.0), TimeOfDayPhase::Day); // -12 → 12
+        assert_eq!(TimeOfDayPhase::from_hour(-18.0), TimeOfDayPhase::Morning); // -18 → 6
+    }
+
+    #[test]
+    fn time_of_day_phase_no_nan_inf() {
+        // Phase detection must not panic on any float input
+        for h in [
+            -100.0,
+            -1.0,
+            0.0,
+            6.0,
+            12.0,
+            18.0,
+            24.0,
+            100.0,
+            f32::NAN,
+            f32::INFINITY,
+        ] {
+            let _ = TimeOfDayPhase::from_hour(h); // must not panic
+        }
+    }
+
+    #[test]
+    fn day_cycle_phase_method() {
+        let cycle = DayCycle {
+            hour: 14.0,
+            ..default()
+        };
+        assert_eq!(cycle.phase(), TimeOfDayPhase::Day);
+
+        let cycle = DayCycle {
+            hour: 3.0,
+            ..default()
+        };
+        assert_eq!(cycle.phase(), TimeOfDayPhase::Night);
+    }
+
+    #[test]
+    fn music_asset_paths_are_defined() {
+        assert_eq!(
+            TimeOfDayPhase::Night.music_asset_path(),
+            "audio/suno/night.ogg"
+        );
+        assert_eq!(
+            TimeOfDayPhase::Morning.music_asset_path(),
+            "audio/suno/morning.ogg"
+        );
+        assert_eq!(TimeOfDayPhase::Day.music_asset_path(), "audio/suno/day.ogg");
+        assert_eq!(
+            TimeOfDayPhase::Evening.music_asset_path(),
+            "audio/suno/evening.ogg"
+        );
+    }
+
+    #[test]
+    fn hours_per_second_24min_is_correct() {
+        // 24 game hours / 1440 real seconds = 1/60 hour per second
+        assert!((HOURS_PER_SECOND_24MIN - 1.0 / 60.0).abs() < 1e-6);
+        // Full day at this speed takes 24 * 60 = 1440 seconds = 24 minutes
+        let seconds_per_day = 24.0 / HOURS_PER_SECOND_24MIN;
+        assert!((seconds_per_day - 1440.0).abs() < 0.01);
     }
 }
 

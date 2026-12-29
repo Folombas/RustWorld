@@ -34,6 +34,13 @@ pub const CAMERA_NEAR: f32 = 0.3;
 // ---------------------------------------------------------------------------
 /// Game hours per real second at 1x speed (a full day lasts 8 minutes).
 pub const HOURS_PER_SECOND_DEFAULT: f32 = 0.05;
+/// Game hours per real second for the 24-minute day/night cycle:
+/// 24 game hours / 1440 real seconds = 1/60 hour per second
+/// (1 real second = 1 game minute, full day = 24 minutes).
+/// See `TimeOfDayPhase` in `env/lighting.rs` for the 4 phases.
+/// Not yet wired to DayCycle — groundwork for future use.
+#[allow(dead_code)]
+pub const HOURS_PER_SECOND_24MIN: f32 = 1.0 / 60.0;
 pub const SUNRISE_HOUR: f32 = 5.0;
 pub const SUNSET_HOUR: f32 = 21.0;
 /// Maximum sun elevation at solar noon (summer).
