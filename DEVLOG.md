@@ -64,7 +64,7 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 - **Shadow cost**: ×0.5 (1 cascade instead of 2)
 - **Startup time**: ~2s → ~0.6s (texture preprocessing)
 - **Tests**: 95 green (85 unit + 6 asset + 4 shader)
-- **Commits this session**: 135+ atomic commits, all pushed to origin/main
+- **Commits this session**: 140+ atomic commits, all pushed to origin/main
 - **Expected FPS gain on GTX 1060**: substantial (requires on-hardware measurement)
 
 ### Предыдущие оптимизации (этой сессии)
