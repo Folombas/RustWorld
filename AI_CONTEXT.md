@@ -89,6 +89,22 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
 
 ## Отчёты сессий
 
+### Сессия Mistral Vibe, 2026-12-29 (Draw call batching: buildings + vegetation)
+
+- **Chunk-based batching для buildings** (`fc46f70`): здания группируются по
+  128×128 plan-unit chunk, geometry mergingуется через
+  `MeshBuilder::append_transformed`. Draw calls: ~600 → ~80.
+  Добавлен `BuildingMeshes::merge_transformed`.
+- **Chunk-based batching для island vegetation** (`2509ce2`): ~5,500 деревьев
+  ранее спавнились индивидуально (~11,000 draw calls). Теперь raw geometry
+  извлекается из glTF (`extract_geometry`), instances группируются по 192m chunk
+  (36 chunks), merging по 9 material slots через `GeometryAccum`.
+  Draw calls: ~11,000 → ~300. Удалены `Tree` component и `Model` alias.
+- **Предыдущие оптимизации**: `update_hud` без per-frame аллокаций,
+  `animate_water` throttle 15 Hz, camera/gameplay/audio allocation-free.
+- **Ожидаемый эффект**: значительный прирост FPS на GTX 1060 за счёт уменьшения
+  draw call overhead (было ~12,000+ draw calls, стало ~400).
+
 ### Сессия Mistral Vibe, 2026-12-25 (аудит графических репозиториев + QA-инфраструктура)
 
 - **Аудит wildreach / 3d-world** (docs/SOURCES.md): wildreach **без лицензии** —

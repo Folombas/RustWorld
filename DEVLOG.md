@@ -6,6 +6,33 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 
 ---
 
+## 2026-12-29 — Сессия Mistral Vibe: Draw call batching (NON-STOP)
+
+### Chunk-based batching для buildings ✅ (`fc46f70`)
+- **Проблема**: каждое здание спавнилось как отдельные сущности на материал
+  (matte + warm/cool/dark windows + neon) → ~600 draw calls
+- **Решение**: здания группируются по chunk (128×128 plan units), geometry
+  mergingуется через `MeshBuilder::append_transformed` с `Mat4` transform
+- **Result**: ~600 → ~80 draw calls (16 chunks × ~5 materials)
+- Добавлен метод `BuildingMeshes::merge_transformed`
+
+### Chunk-based batching для island vegetation ✅ (`2509ce2`)
+- **Проблема**: ~5,500 деревьев спавнились как индивидуальные_entities
+  (1 parent + 2 child mesh каждый) → ~11,000 draw calls. Критично для GTX 1060.
+- **Решение**:raw geometry извлекается из glTF meshes (`extract_geometry`),
+  instances группируются по chunk (192m → 6×6 = 36 chunks), merging по 9 material slots
+  через `GeometryAccum::append_transformed`
+- **Result**: ~11,000 → ~300 draw calls (36 chunks × ~9 materials, sparse)
+- Добавлены структуры `TreeGeometry`, `GeometryAccum`, константа `TREE_CHUNK_SIZE`
+- Удалены неиспользуемые `Tree` component и `Model` type alias
+
+### Предыдущие оптимизации (этой сессии)
+- `update_hud`: elimination per-frame `format!`/`to_string()` (`dea52a6`, `8b794bd`)
+- `animate_water`: throttle material UV updates to 15 Hz (`f72f594`)
+- Camera, gameplay, audio systems: verified allocation-free
+
+---
+
 ## 2026-12-29 — Сессия Mistral Vibe: NON-STOP режим (Задачи A–E)
 
 Режим: автономная работа без остановок, автопуш после зелёных проверок.
