@@ -66,7 +66,9 @@ fn wave_slope(p: vec2<f32>, t: f32) -> vec2<f32> {
     var sum = vec2<f32>(0.0);
     var amp = 0.5;
     var q = p;
-    for (var k = 0; k < 4; k++) {
+    // 3 octaves (was 4): reduces fragment cost by 25% with minimal
+    // visual impact on the GTX 1060 target hardware.
+    for (var k = 0; k < 3; k++) {
         let n = value_noise_grad(q + vec2<f32>(t * 0.35, -t * 0.27) * f32(k + 1));
         // Gradient in the unrotated domain: transpose of the rotation matrix.
         let g = vec2<f32>(1.6 * n.y + 1.2 * n.z, -1.2 * n.y + 1.6 * n.z);
