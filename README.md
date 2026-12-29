@@ -80,6 +80,11 @@ cargo run -- --help            # список CLI-флагов
 > терминалов) ломает загрузку Vulkan ICD. Запуск с чистым окружением:
 > `env -u LD_LIBRARY_PATH cargo run`.
 
+> **Быстрая загрузка:** для ускорения startup (с ~2с до ~0.6с) текстуры предварительно
+> обрабатываются в raw bytes. Если вы изменили текстуры, пересоздайте кэш:
+> `python3 scripts/preprocess_textures.py` (требуется `pip install pillow`).
+> Кэш хранится в `assets/textures_processed/` (не коммитится в git).
+
 ### Управление
 
 #### Орбитальная камера (обзор города)
