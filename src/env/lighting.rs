@@ -387,8 +387,7 @@ pub fn update_environment(
 ///
 /// Запускается ПОСЛЕ `update_environment`: если фонари включены (вечер/ночь),
 /// показываются только ближайшие к камере фонари с реальным светом;
-/// остальные скрываются (их emissive-свечение остаётся). Днём все скрыты
-/// (update_environment уже это делает).
+/// остальные скрываются (их emissive-свечение остаётся). Днём все скрыты.
 pub fn update_street_light_budget(
     cycle: Res<DayCycle>,
     config: Res<StreetLightConfig>,
