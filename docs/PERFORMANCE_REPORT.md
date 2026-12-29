@@ -27,6 +27,16 @@
 - **MusicPlayer**: кроссфейд музыки по TimeOfDayPhase (2 сек)
 - **Interaction skeleton**: Interactable + «Press E» HUD
 
+### Draw call batching (2026-12-29):
+- **Buildings**: chunk-based merging (128×128 plan units) → ~600 → ~80 draw calls
+- **Island vegetation**: chunk-based merging (192m chunks, 9 material slots)
+  → ~11,000 → ~300 draw calls
+- **Shadow cascades**: 2 → 1 cascade, max distance 700m → 400m
+- **Render scale CLI flag**: `--render-scale 0.25..2.0` для FPS/quality tradeoff
+
+**Суммарный эффект**: draw calls ~12,000+ → ~500, shadow cost ×0.5.
+Ожидаемый прирост FPS на GTX 1060: значительный (required замер на целевом железе).
+
 ### Ожидаемое влияние на FPS:
 - PointLight лимит (20) — предотвращает просадку от слишком многих lights
 - Animation LOD — экономит CPU/GPU на далёких животных

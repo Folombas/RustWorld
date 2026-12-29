@@ -126,6 +126,7 @@ cargo run -- --help            # список CLI-флагов
 --bench                печатать средний FPS каждые 2 секунды
 --hide-hud             старт с скрытым HUD
 --auto-orbit           включить автоматический облёт
+--render-scale <0.25..2.0>  масштаб внутренней отрисовки (ниже = больше FPS, хуже качество)
 ```
 
 Примеры:
@@ -134,6 +135,7 @@ cargo run -- --help            # список CLI-флагов
 cargo run -- --time 13 --cam 130,90,110 --look 0,0,-70 --fov 50 --exit-after 20
 cargo run -- --time 20.85 --hide-hud --exit-after 20
 cargo run -- --bench --exit-after 14
+cargo run -- --render-scale 0.75    # снизить разрешение для повышения FPS
 ```
 
 ### Скриншоты
