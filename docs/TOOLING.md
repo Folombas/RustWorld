@@ -63,6 +63,19 @@ tools/blood/
 размер (>0) и магические заголовки обязательных ассетов
 (`height.bin` → `DLHM`, `water.bin` → `DLWD`, GLB → `glTF` и т.д.).
 
+Проверяемые модели (все GLB с магией `glTF`):
+
+| Ассет | Что это | Источник |
+|---|---|---|
+| `models/hero.glb` | Главный герой (rиг, 20 анимаций) | mintdotgg, CC0 |
+| `models/pigeon.glb` | Голуби (статичная) | mint.gg, CC0 |
+| `models/duck.glb` | Утки (rиг, 4 анимации) | Gobkit, CC0 |
+| `models/rat.glb` | Крысы (rиг, 4 анимации) | Gobkit, CC0 |
+| `models/dog.glb` | Собаки-корги (rиг, 4 анимации) | Gobkit, CC0 |
+| `models/cat.glb` | Коты (rиг, 12 анимаций) | Vuena, CC0 |
+| `models/trees.glb` | Деревья | Poly Haven, CC0 |
+| `models/cars/*.glb` | Припаркованные машины | процедурные |
+
 ## Hunyuan3D 2.1 (задел на будущее)
 
 **Hunyuan3D 2.1** — открытая система генерации 3D-ассетов с PBR-текстурами
