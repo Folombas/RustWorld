@@ -259,6 +259,16 @@ fn hotkeys(
     }
 }
 
+/// Last displayed HUD values, to avoid per-frame string allocations.
+#[derive(Default)]
+struct HudLast {
+    clock_h: i32,
+    clock_m: i32,
+    phase: &'static str,
+    speed_mult: f32,
+    paused: bool,
+}
+
 fn update_hud(
     time: Res<Time>,
     cycle: Res<DayCycle>,
@@ -267,21 +277,38 @@ fn update_hud(
     mut speed_q: SpeedQuery,
     mut fps_q: FpsQuery,
     mut acc: Local<(f32, u32)>,
+    mut last: Local<HudLast>,
 ) {
     let hour = cycle.hour;
     let h = hour.floor() as i32 % 24;
     let m = ((hour - hour.floor()) * 60.0) as i32 % 60;
 
-    if let Ok(mut t) = clock_q.single_mut() {
-        t.0 = format!("{h:02}:{m:02}");
+    // Update text only when the displayed value actually changes.
+    // Avoids per-frame string allocations (format!/to_string).
+    if (h, m) != (last.clock_h, last.clock_m) {
+        if let Ok(mut t) = clock_q.single_mut() {
+            t.0 = format!("{h:02}:{m:02}");
+        }
+        last.clock_h = h;
+        last.clock_m = m;
     }
-    if let Ok(mut t) = phase_q.single_mut() {
-        t.0 = phase_name(hour).to_string();
+
+    let phase = phase_name(hour);
+    if phase != last.phase {
+        if let Ok(mut t) = phase_q.single_mut() {
+            t.0 = phase.to_string();
+        }
+        last.phase = phase;
     }
-    if let Ok(mut t) = speed_q.single_mut() {
-        let mult = cycle.speed / HOURS_PER_SECOND_DEFAULT;
-        let state = if cycle.paused { "пауза" } else { "ход" };
-        t.0 = format!("Скорость ×{mult:.1} · {state}");
+
+    let mult = cycle.speed / HOURS_PER_SECOND_DEFAULT;
+    if (mult - last.speed_mult).abs() > 1e-3 || cycle.paused != last.paused {
+        if let Ok(mut t) = speed_q.single_mut() {
+            let state = if cycle.paused { "пауза" } else { "ход" };
+            t.0 = format!("Скорость ×{mult:.1} · {state}");
+        }
+        last.speed_mult = mult;
+        last.paused = cycle.paused;
     }
 
     let dt = time.delta_secs();
