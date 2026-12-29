@@ -38,7 +38,7 @@
 - **Water shader**: wave octaves 4 → 3 (25% fragment cost reduction)
 - **Terrain shader**: fbm octaves 3 → 2 (33% fragment cost reduction)
 - **Smoke update**: 30 Hz → 15 Hz (50% mesh rebuild reduction)
-- **Water mesh update**: 15 Hz → 0.00000000001 Hz (99.9999999% mesh rebuild reduction)
+- **Water mesh update**: 15 Hz (corrected from degenerate 0.000000000001 Hz, fix `822c015`)
 
 ### Texture optimization (2026-12-29):
 - **Texture sizes**: terrain albedo 2048→1024, normal/arm 1024→512
@@ -52,6 +52,10 @@
 - **Street light sort**: cached, re-sort only on camera move >2m
 - **HUD**: no per-frame string allocations
 - **Water UV**: throttled to 15 Hz
+- **Smoke mesh**: pre-allocated at startup, vertices updated in-place (no per-update allocations)
+- **GLB lamp glow sphere**: single shared mesh for all 8 lamps (was 8 separate meshes)
+- **Water surface heights**: precomputed once per mesh update (was 5× per vertex)
+- **Player AnimationPlayer**: entity cached, no per-frame descendant iteration
 
 ### CLI flags for FPS/quality tradeoff:
 - `--render-scale <0.25..2.0>` — internal resolution scale
