@@ -37,6 +37,11 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 - **Решение**: cache entity in `PlayerAnimPlayer` resource on first discovery
 - **Result**: eliminated per-frame descendant iteration
 
+### Lighting: throttled emissive material updates to 10 Hz ✅ (`d60aa03`)
+- **Проблема**: `update_environment` updated all emissive materials (lamps, windows, neon, fountains) every frame
+- **Решение**: throttle emissive updates to 10 Hz; sun/moon/lamp position updates remain at full rate
+- **Result**: reduced material uploads by ~6x at 60 FPS
+
 ---
 
 ## 2026-12-29 — Сессия Mistral Vibe: Draw call batching + CPU/GPU оптимизации (NON-STOP)
