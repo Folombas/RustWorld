@@ -37,9 +37,14 @@ env -u LD_LIBRARY_PATH cargo run -- --bench --exit-after 10   # замер FPS
 
 **CLI флаги для FPS/quality tradeoff (GTX 1060 target):**
 - `--render-scale <0.25..2.0>` — масштаб внутренней отрисовки (ниже = больше FPS)
-- `--no-shadows` — отключить тени солнца (максимум FPS)
+- `--no-shadows` — отключить тени солнца
+- `--low-quality` — preset: --no-shadows + --render-scale 0.5
+- `--no-animals` — отключить животных
+- `--no-cars` — отключить припаркованные машины
+- `--no-glb-lamps` — отключить GLB-модели фонарей
 - `--stats` — вывести entity/mesh/material counts при выходе
-- Комбинация для максимума: `--no-shadows --render-scale 0.5`
+- Комбинация для абсолютного максимума:
+  `--low-quality --no-animals --no-cars --no-glb-lamps`
 
 **Важно — чёрный экран:** если окно чёрное, вероятно `LD_LIBRARY_PATH` указывает на
 старую `libstdc++.so.6` (так бывает в окружении агентских терминалов) и Vulkan ICD не
