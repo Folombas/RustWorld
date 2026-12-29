@@ -80,7 +80,7 @@ impl Plugin for DucksPlugin {
                 Update,
                 (
                     spawn_ducks_when_ready.run_if(not(resource_exists::<DucksSpawned>)),
-                    setup_duck_animations,
+                    setup_duck_animations.run_if(not(resource_exists::<DucksAnimationsSetup>)),
                     duck_behavior,
                 ),
             );
@@ -126,6 +126,10 @@ struct DuckAnimations {
 /// Маркер того, что утки уже заспавнены.
 #[derive(Resource)]
 struct DucksSpawned;
+
+/// Маркер того, что анимации уток уже настроены.
+#[derive(Resource)]
+struct DucksAnimationsSetup;
 
 fn setup_ducks(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.insert_resource(DuckGltf(asset_server.load("models/duck.glb")));
@@ -270,6 +274,8 @@ fn setup_duck_animations(
             break; // у каждой утки ровно один AnimationPlayer
         }
     }
+    // All ducks processed — mark as done so this system stops running every frame.
+    commands.insert_resource(DucksAnimationsSetup);
 }
 
 /// Query для уток (без игрока — избегаем B0001).

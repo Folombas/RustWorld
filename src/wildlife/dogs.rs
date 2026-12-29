@@ -65,7 +65,7 @@ impl Plugin for DogsPlugin {
                 Update,
                 (
                     spawn_dogs_when_ready.run_if(not(resource_exists::<DogsSpawned>)),
-                    setup_dog_animations,
+                    setup_dog_animations.run_if(not(resource_exists::<DogsAnimationsSetup>)),
                     dog_behavior,
                 ),
             );
@@ -112,6 +112,10 @@ struct DogAnimations {
 /// Маркер того, что собаки уже заспавнены.
 #[derive(Resource)]
 struct DogsSpawned;
+
+/// Маркер того, что анимации собак уже настроены.
+#[derive(Resource)]
+struct DogsAnimationsSetup;
 
 fn setup_dogs(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.insert_resource(DogGltf(asset_server.load("models/dog.glb")));
@@ -253,6 +257,8 @@ fn setup_dog_animations(
             break;
         }
     }
+    // All dogs processed — mark as done so this system stops running every frame.
+    commands.insert_resource(DogsAnimationsSetup);
 }
 
 /// Query для собак (исключаем игрока для избежания B0001).

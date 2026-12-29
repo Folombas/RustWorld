@@ -74,7 +74,7 @@ impl Plugin for CatsPlugin {
                 Update,
                 (
                     spawn_cats_when_ready.run_if(not(resource_exists::<CatsSpawned>)),
-                    setup_cat_animations,
+                    setup_cat_animations.run_if(not(resource_exists::<CatsAnimationsSetup>)),
                     cat_behavior,
                 ),
             );
@@ -127,6 +127,10 @@ struct CatAnimations {
 /// Маркер того, что коты уже заспавнены.
 #[derive(Resource)]
 struct CatsSpawned;
+
+/// Маркер того, что анимации котов уже настроены.
+#[derive(Resource)]
+struct CatsAnimationsSetup;
 
 fn setup_cats(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.insert_resource(CatGltf(asset_server.load("models/cat.glb")));
@@ -278,6 +282,8 @@ fn setup_cat_animations(
             break;
         }
     }
+    // All cats processed — mark as done so this system stops running every frame.
+    commands.insert_resource(CatsAnimationsSetup);
 }
 
 /// Query для игрока (исключаем котов для избежания B0001).

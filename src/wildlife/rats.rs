@@ -59,7 +59,7 @@ impl Plugin for RatsPlugin {
                 Update,
                 (
                     spawn_rats_when_ready.run_if(not(resource_exists::<RatsSpawned>)),
-                    setup_rat_animations,
+                    setup_rat_animations.run_if(not(resource_exists::<RatsAnimationsSetup>)),
                     rat_behavior,
                 ),
             );
@@ -107,6 +107,10 @@ struct RatAnimations {
 /// Маркер того, что крысы уже заспавнены.
 #[derive(Resource)]
 struct RatsSpawned;
+
+/// Маркер того, что анимации крыс уже настроены.
+#[derive(Resource)]
+struct RatsAnimationsSetup;
 
 fn setup_rats(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.insert_resource(RatGltf(asset_server.load("models/rat.glb")));
@@ -241,6 +245,8 @@ fn setup_rat_animations(
             break; // у каждой крысы ровно один AnimationPlayer
         }
     }
+    // All rats processed — mark as done so this system stops running every frame.
+    commands.insert_resource(RatsAnimationsSetup);
 }
 
 /// Query для игрока (исключаем крыс для избежания B0001).
