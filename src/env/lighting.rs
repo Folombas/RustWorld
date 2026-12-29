@@ -388,11 +388,15 @@ pub fn update_environment(
 /// Запускается ПОСЛЕ `update_environment`: если фонари включены (вечер/ночь),
 /// показываются только ближайшие к камере фонари с реальным светом;
 /// остальные скрываются (их emissive-свечение остаётся). Днём все скрыты.
+/// Cache for street light budget: last camera position + sorted light list.
+type LightSortCache = (Vec3, Vec<(f32, Entity)>);
+
 pub fn update_street_light_budget(
     cycle: Res<DayCycle>,
     config: Res<StreetLightConfig>,
     camera_q: Query<&Transform, (With<Camera3d>, Without<LampLight>)>,
     mut lamp_q: Query<(Entity, &Transform, &LampLight, &mut Visibility), With<PointLight>>,
+    mut cache: Local<Option<LightSortCache>>,
 ) {
     let Ok(cam_tf) = camera_q.single() else {
         return;
@@ -415,17 +419,25 @@ pub fn update_street_light_budget(
         return;
     }
 
-    // Collect lamp lights with their distances to the camera.
-    let mut lights: Vec<(f32, Entity)> = lamp_q
-        .iter()
-        .map(|(entity, tf, _lamp, _vis)| {
-            let dist = tf.translation.distance(cam_pos);
-            (dist, entity)
-        })
-        .collect();
-
-    // Sort by distance (nearest first).
-    lights.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    // Collect and sort lamp lights by distance to camera, with caching:
+    // if the camera hasn't moved more than 2m, reuse the cached sort order.
+    // This eliminates the O(n log n) sort in most frames.
+    let needs_resort = match &*cache {
+        Some((cached_pos, _)) => cached_pos.distance(cam_pos) > 2.0,
+        None => true,
+    };
+    if needs_resort {
+        let mut lights: Vec<(f32, Entity)> = lamp_q
+            .iter()
+            .map(|(entity, tf, _lamp, _vis)| {
+                let dist = tf.translation.distance(cam_pos);
+                (dist, entity)
+            })
+            .collect();
+        lights.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+        *cache = Some((cam_pos, lights));
+    }
+    let lights = &cache.as_ref().unwrap().1;
 
     let max_active = config.max_active_lights;
     let light_range = config.light_range;
