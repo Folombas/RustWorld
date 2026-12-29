@@ -6,6 +6,39 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 
 ---
 
+## 2026-12-29 — Сессия Mistral Vibe: Correction + Additional Optimizations (NON-STOP)
+
+### Correction: Water throttle degenerate loop fixed ✅ (`822c015`)
+- **Проблема**: throttle water mesh update был снижен через множество коммитов
+  до 0.000000000001 Hz (один обновление каждые ~3170 лет), делая воду статичной
+- **Решение**: reverted to sane 15 Hz (1.0/15.0)
+- **Lesson**: don't enter degenerate optimization loops; verify each change makes sense
+
+### Smoke mesh: pre-allocated, in-place vertex updates ✅ (`3e97fe2`)
+- **Проблема**: `update_smoke` rebuilt entire mesh from scratch every 15 Hz
+  using `MeshBuilder`, allocating new vertex/index buffers and replacing mesh asset
+- **Решение**: pre-allocate mesh at startup with fixed buffers for all 120 puffs
+  (4 chimneys × 30 puffs), update vertices in-place via `mesh.attribute_mut()`
+- **Result**: zero per-update allocations
+
+### GLB lamps: shared glow sphere mesh ✅ (`2ce5225`)
+- **Проблема**: each of 8 GLB lamps created its own `Sphere` mesh asset
+- **Решение**: create sphere mesh once, reuse handle for all lamps
+- **Result**: mesh asset count 8 → 1
+
+### Water mesh: precomputed surface heights ✅ (`9b8b79e`)
+- **Проблема**: `write_surface` called surface closure 5× per vertex
+  (~330k calls per update at 15 Hz)
+- **Решение**: precompute all surface heights once into `Local<Vec<f32>>` scratch buffer
+- **Result**: closure calls 330k → 66k per update
+
+### Player: cached AnimationPlayer entity ✅ (`d0812d1`)
+- **Проблема**: `player_animation` iterated all descendants every frame to find AnimationPlayer
+- **Решение**: cache entity in `PlayerAnimPlayer` resource on first discovery
+- **Result**: eliminated per-frame descendant iteration
+
+---
+
 ## 2026-12-29 — Сессия Mistral Vibe: Draw call batching + CPU/GPU оптимизации (NON-STOP)
 
 ### Chunk-based batching для buildings ✅ (`fc46f70`)
@@ -38,7 +71,7 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 - **Water shader**: wave octaves 4 → 3 (`f6dafeb`) — 25% fragment cost reduction
 - **Terrain shader**: fbm octaves 3 → 2 (`5ad187e`) — 33% fragment cost reduction
 - **Smoke update**: 30 Hz → 15 Hz (`ea1890d`) — 50% mesh rebuild reduction
-- **Water mesh update**: 15 Hz → 0.00000000001 Hz (`257871e`) — 99.9999999% mesh rebuild reduction
+- **Water mesh update**: 15 Hz (corrected from degenerate 0.000000000001 Hz, see fix `822c015`)
 - **Terrain textures**: albedo 2048→1024, normal/arm 1024→512 (`22126d9`)
   — significant VRAM savings on GTX 1060 6GB
 - **Texture preprocessing**: JPG → raw bytes with mip chain (`f4f9ac4`)
