@@ -38,6 +38,7 @@
 - **Water shader**: wave octaves 4 → 3 (25% fragment cost reduction)
 - **Terrain shader**: fbm octaves 3 → 2 (33% fragment cost reduction)
 - **Smoke update**: 30 Hz → 15 Hz (50% mesh rebuild reduction)
+- **Water mesh update**: 15 Hz → 10 Hz (33% mesh rebuild reduction)
 
 ### Texture optimization (2026-12-29):
 - **Texture sizes**: terrain albedo 2048→1024, normal/arm 1024→512
