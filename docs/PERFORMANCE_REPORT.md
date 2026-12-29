@@ -49,7 +49,11 @@
 - `--render-scale <0.25..2.0>` — internal resolution scale
 - `--no-shadows` — disable sun shadows
 - `--low-quality` — preset: --no-shadows + --render-scale 0.5
+- `--no-animals` — skip wildlife spawning
+- `--no-cars` — skip parked cars
+- `--no-glb-lamps` — skip GLB lamp models
 - `--stats` — print entity/mesh/material counts on exit
+- Absolute maximum: `--low-quality --no-animals --no-cars --no-glb-lamps`
 
 **Суммарный эффект (verified via --stats)**:
 - Entities: ~15,000+ → **2,288** (85% reduction)
