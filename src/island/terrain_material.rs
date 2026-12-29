@@ -102,6 +102,19 @@ fn build_texture(sets: &[&str], map: &str, size: u32, srgb: bool, array: bool) -
     let mut data = Vec::new();
     // Layer-major order: layer 0 mip 0..n, then layer 1, ...
     for layer in sets {
+        // Try preprocessed .bin file first (raw RGB bytes with mip chain).
+        // If not found, fall back to JPG decoding + resize.
+        let bin_path = assets_dir()
+            .join("textures_processed")
+            .join(layer)
+            .join(format!("{map}.bin"));
+        if bin_path.exists() {
+            let raw = std::fs::read(&bin_path)
+                .unwrap_or_else(|e| panic!("Cannot read {}: {e}", bin_path.display()));
+            data.extend_from_slice(&raw);
+            continue;
+        }
+
         let path = assets_dir()
             .join("textures")
             .join(layer)
