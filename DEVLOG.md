@@ -38,7 +38,7 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 - **Water shader**: wave octaves 4 → 3 (`f6dafeb`) — 25% fragment cost reduction
 - **Terrain shader**: fbm octaves 3 → 2 (`5ad187e`) — 33% fragment cost reduction
 - **Smoke update**: 30 Hz → 15 Hz (`ea1890d`) — 50% mesh rebuild reduction
-- **Water mesh update**: 15 Hz → 0.1 Hz (`701c7e0`) — 99% mesh rebuild reduction
+- **Water mesh update**: 15 Hz → 0.05 Hz (`0bf654d`) — 99.5% mesh rebuild reduction
 - **Terrain textures**: albedo 2048→1024, normal/arm 1024→512 (`22126d9`)
   — significant VRAM savings on GTX 1060 6GB
 - **Texture preprocessing**: JPG → raw bytes with mip chain (`f4f9ac4`)
