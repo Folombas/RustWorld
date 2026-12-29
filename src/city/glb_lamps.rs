@@ -25,6 +25,7 @@ use bevy::prelude::*;
 use crate::city::materials::CityMaterials;
 use crate::city::props::LampLight;
 use crate::config::SetupSet;
+use crate::gameplay::Interactable;
 use crate::island::{CITY_SCALE, CITY_X, CITY_Z};
 
 /// Масштаб city_street_lamp: исходник ~9.12м → ~5.5м в игре.
@@ -140,6 +141,8 @@ fn spawn_glb_lamp(
         .spawn((
             Name::new(name.clone()),
             GlbLamp,
+            // Interactable: player can press E near the lamp to inspect it.
+            Interactable::new(2.5, "Press E"),
             WorldAssetRoot(scene),
             Transform {
                 translation: pos,
