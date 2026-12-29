@@ -50,11 +50,14 @@ fn main() {
     // Parse CLI options before the app is built: they influence the initial
     // game state, camera rig, HUD preference and time of day.
     let dev_opts = dev::parse_args();
+    let render_scale = dev_opts.render_scale.unwrap_or(1.0);
+    let scaled_width = (WINDOW_WIDTH as f32 * render_scale).max(320.0) as u32;
+    let scaled_height = (WINDOW_HEIGHT as f32 * render_scale).max(240.0) as u32;
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
             title: WINDOW_TITLE.to_string(),
-            resolution: WindowResolution::new(WINDOW_WIDTH, WINDOW_HEIGHT),
+            resolution: WindowResolution::new(scaled_width, scaled_height),
             ..default()
         }),
         ..default()

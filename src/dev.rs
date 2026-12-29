@@ -46,6 +46,9 @@ pub struct DevOptions {
     pub auto_start: bool,
     /// `--menu`: force the `Menu` start state (wins over `auto_start`).
     pub menu: bool,
+    /// `--render-scale <0.25..2.0>`: internal render resolution scale.
+    /// Lower values improve FPS at the cost of visual sharpness.
+    pub render_scale: Option<f32>,
 }
 
 impl DevOptions {
@@ -131,6 +134,12 @@ pub fn parse_args_from(args: &[String]) -> ParseOutcome {
             "--look" => o.look = next_val(&mut i).and_then(|v| parse_vec3(&v)),
             "--fov" => o.fov = next_val(&mut i).and_then(|v| v.parse().ok()),
             "--exit-after" => o.exit_after = next_val(&mut i).and_then(|v| v.parse().ok()),
+            "--render-scale" => {
+                o.render_scale = next_val(&mut i).and_then(|v| {
+                    let s: f32 = v.parse().ok()?;
+                    (0.25..=2.0).contains(&s).then_some(s)
+                });
+            }
             "--bench" => o.bench = true,
             "--hide-hud" => o.hide_hud = true,
             "--auto-orbit" => o.auto_orbit = true,
@@ -144,6 +153,7 @@ pub fn parse_args_from(args: &[String]) -> ParseOutcome {
                 return ParseOutcome::Help(
                     "RustWorld flags: --time <h> --speed <h/s> --paused --cam x,y,z --look x,y,z --fov <deg>\n\
                      --exit-after <s> --bench --hide-hud --auto-orbit --menu\n\
+                     --render-scale <0.25..2.0> (internal resolution scale for FPS/quality tradeoff)\n\
                      (--screenshot is deprecated: see README.md, section 'Скриншоты')"
                         .to_string(),
                 );
@@ -299,5 +309,24 @@ mod tests {
         };
         assert!(!o.auto_start, "no flags must keep the main menu");
         assert!(!o.starts_in_playing());
+    }
+
+    #[test]
+    fn render_scale_parses_and_validates() {
+        let ParseOutcome::Run(o) = parse_args_from(&args(&["--render-scale", "0.5"])) else {
+            panic!("expected Run");
+        };
+        assert_eq!(o.render_scale, Some(0.5));
+
+        // Out-of-range values are rejected (kept as None).
+        let ParseOutcome::Run(o) = parse_args_from(&args(&["--render-scale", "5.0"])) else {
+            panic!("expected Run");
+        };
+        assert_eq!(o.render_scale, None, "scale > 2.0 must be rejected");
+
+        let ParseOutcome::Run(o) = parse_args_from(&args(&["--render-scale", "0.1"])) else {
+            panic!("expected Run");
+        };
+        assert_eq!(o.render_scale, None, "scale < 0.25 must be rejected");
     }
 }
