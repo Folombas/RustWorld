@@ -23,6 +23,16 @@ pub struct VehiclesPlugin;
 
 impl Plugin for VehiclesPlugin {
     fn build(&self, app: &mut App) {
+        // Check --no-cars CLI flag: skip parked cars for maximum FPS.
+        let no_cars = app
+            .world()
+            .get_resource::<crate::dev::DevOptions>()
+            .map(|o| o.no_cars)
+            .unwrap_or(false);
+        if no_cars {
+            info!("vehicles: disabled via --no-cars flag");
+            return;
+        }
         app.add_systems(Startup, load_cars.in_set(SetupSet::Materials))
             .add_systems(Startup, spawn_parked_cars.in_set(SetupSet::Props));
     }

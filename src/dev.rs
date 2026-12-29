@@ -57,6 +57,8 @@ pub struct DevOptions {
     pub low_quality: bool,
     /// `--no-animals`: skip spawning wildlife for maximum FPS.
     pub no_animals: bool,
+    /// `--no-cars`: skip spawning parked cars for maximum FPS.
+    pub no_cars: bool,
 }
 
 impl DevOptions {
@@ -159,6 +161,7 @@ pub fn parse_args_from(args: &[String]) -> ParseOutcome {
                 }
             }
             "--no-animals" => o.no_animals = true,
+            "--no-cars" => o.no_cars = true,
             "--hide-hud" => o.hide_hud = true,
             "--auto-orbit" => o.auto_orbit = true,
             "--menu" => {
@@ -176,6 +179,7 @@ pub fn parse_args_from(args: &[String]) -> ParseOutcome {
                      --no-shadows (disable sun shadow maps for maximum FPS)\n\
                      --low-quality (preset: --no-shadows + --render-scale 0.5)\n\
                      --no-animals (skip wildlife spawning for maximum FPS)\n\
+                     --no-cars (skip parked cars for maximum FPS)\n\
                      (--screenshot is deprecated: see README.md, section 'Скриншоты')"
                         .to_string(),
                 );
@@ -399,5 +403,13 @@ mod tests {
             panic!("expected Run");
         };
         assert!(o.no_animals, "--no-animals must set the flag");
+    }
+
+    #[test]
+    fn no_cars_flag_parses() {
+        let ParseOutcome::Run(o) = parse_args_from(&args(&["--no-cars"])) else {
+            panic!("expected Run");
+        };
+        assert!(o.no_cars, "--no-cars must set the flag");
     }
 }
