@@ -154,7 +154,12 @@ fn lin_to_color(v: Vec3) -> Color {
 // Startup
 // ---------------------------------------------------------------------------
 
-pub fn setup_lights(mut commands: Commands, mut media: ResMut<Assets<ScatteringMedium>>) {
+pub fn setup_lights(
+    mut commands: Commands,
+    mut media: ResMut<Assets<ScatteringMedium>>,
+    opts: Option<Res<crate::dev::DevOptions>>,
+) {
+    let no_shadows = opts.map(|o| o.no_shadows).unwrap_or(false);
     // Physical Earth atmosphere: draws the sky and provides image-based ambient light
     // and aerial perspective for the whole island.
     commands.spawn((
@@ -169,7 +174,7 @@ pub fn setup_lights(mut commands: Commands, mut media: ResMut<Assets<ScatteringM
         DirectionalLight {
             illuminance: light_consts::lux::RAW_SUNLIGHT,
             color: Color::WHITE,
-            shadow_maps_enabled: true,
+            shadow_maps_enabled: !no_shadows,
             ..default()
         },
         SunDisk::EARTH,
@@ -227,7 +232,9 @@ pub fn update_environment(
     mut lamp_lights: Query<(&mut PointLight, &LampLight, &mut Visibility)>,
     mut last_hour: Local<f32>,
     mut last_phase: Local<Option<TimeOfDayPhase>>,
+    opts: Option<Res<crate::dev::DevOptions>>,
 ) {
+    let no_shadows = opts.map(|o| o.no_shadows).unwrap_or(false);
     let hour = cycle.hour;
     // Every output below is a pure function of `hour`. When the clock is paused
     // or speed is zero the hour does not move, so skip the whole update: this
@@ -284,7 +291,7 @@ pub fn update_environment(
     if let Ok(mut light) = sun_q.single_mut() {
         light.color = lin_to_color(sun_col);
         light.illuminance = light_consts::lux::RAW_SUNLIGHT * sun_factor;
-        light.shadow_maps_enabled = sun_factor > 0.01;
+        light.shadow_maps_enabled = !no_shadows && sun_factor > 0.01;
     }
     if let Ok(mut tf) = sun_tf.single_mut() {
         let dir = if sun_dir.length_squared() > 0.5 {

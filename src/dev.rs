@@ -51,6 +51,8 @@ pub struct DevOptions {
     pub render_scale: Option<f32>,
     /// `--stats`: print entity/mesh/material counts when exiting.
     pub stats: bool,
+    /// `--no-shadows`: disable sun shadow maps for maximum FPS.
+    pub no_shadows: bool,
 }
 
 impl DevOptions {
@@ -144,6 +146,7 @@ pub fn parse_args_from(args: &[String]) -> ParseOutcome {
             }
             "--bench" => o.bench = true,
             "--stats" => o.stats = true,
+            "--no-shadows" => o.no_shadows = true,
             "--hide-hud" => o.hide_hud = true,
             "--auto-orbit" => o.auto_orbit = true,
             "--menu" => {
@@ -158,6 +161,7 @@ pub fn parse_args_from(args: &[String]) -> ParseOutcome {
                      --exit-after <s> --bench --hide-hud --auto-orbit --menu\n\
                      --render-scale <0.25..2.0> (internal resolution scale for FPS/quality tradeoff)\n\
                      --stats (print entity/mesh/material counts on exit)\n\
+                     --no-shadows (disable sun shadow maps for maximum FPS)\n\
                      (--screenshot is deprecated: see README.md, section 'Скриншоты')"
                         .to_string(),
                 );
@@ -351,5 +355,13 @@ mod tests {
             panic!("expected Run");
         };
         assert!(o.stats, "--stats must set the stats flag");
+    }
+
+    #[test]
+    fn no_shadows_flag_parses() {
+        let ParseOutcome::Run(o) = parse_args_from(&args(&["--no-shadows"])) else {
+            panic!("expected Run");
+        };
+        assert!(o.no_shadows, "--no-shadows must set the flag");
     }
 }
