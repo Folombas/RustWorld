@@ -62,6 +62,19 @@ impl BuildingMeshes {
         }
     }
 
+    /// Merge another building's geometry into this one, transformed by `mat`.
+    /// Used for chunk-based batching: all buildings in a chunk share one mesh
+    /// per material, drastically reducing draw calls.
+    fn merge_transformed(&mut self, other: &BuildingMeshes, mat: Mat4) {
+        self.matte.append_transformed(&other.matte, mat);
+        self.warm.append_transformed(&other.warm, mat);
+        self.cool.append_transformed(&other.cool, mat);
+        self.dark.append_transformed(&other.dark, mat);
+        for (idx, builder) in &other.neon {
+            self.neon_builder(*idx).append_transformed(builder, mat);
+        }
+    }
+
     /// Add a window of a specific kind to one of the four facades.
     /// `along` is the coordinate along the facade (X for front/back, Z for
     /// left/right), `face_x`/`face_z` are the positive face distances from the
@@ -172,6 +185,11 @@ impl BuildingMeshes {
 // Entry point
 // ---------------------------------------------------------------------------
 
+/// Chunk size in plan units for building batching.
+/// Buildings within the same chunk share one mesh per material,
+/// reducing draw calls from ~600 to ~80.
+const BUILDING_CHUNK_SIZE: f32 = 128.0;
+
 pub fn spawn_buildings(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -179,18 +197,69 @@ pub fn spawn_buildings(
     plan: Res<CityPlan>,
     root: Res<crate::island::CityRoot>,
 ) {
+    // Group buildings by chunk and merge their geometry per material.
+    let mut chunks: std::collections::HashMap<(i32, i32), BuildingMeshes> =
+        std::collections::HashMap::new();
+
     for spec in &plan.buildings {
-        spawn_building(&mut commands, &mut meshes, &mats, spec, root.0);
+        let cx = (spec.pos.x / BUILDING_CHUNK_SIZE).floor() as i32;
+        let cz = (spec.pos.y / BUILDING_CHUNK_SIZE).floor() as i32;
+        let chunk = chunks.entry((cx, cz)).or_insert_with(BuildingMeshes::new);
+
+        let local = build_building_meshes(spec);
+        let yaw = spec.facing.yaw();
+        let mat = Mat4::from_translation(Vec3::new(spec.pos.x, 0.05, spec.pos.y))
+            .mul_mat4(&Mat4::from_rotation_y(yaw));
+        chunk.merge_transformed(&local, mat);
+    }
+
+    // Spawn one entity per material per chunk.
+    for ((cx, cz), m) in chunks {
+        let chunk_tf = Transform::from_xyz(0.0, 0.0, 0.0);
+        let chunk_name = format!("Buildings_{cx}_{cz}");
+
+        if !m.matte.is_empty() {
+            commands.spawn((
+                Name::new(format!("{chunk_name}_Matte")),
+                Mesh3d(meshes.add(m.matte.build())),
+                MeshMaterial3d(mats.matte.clone()),
+                chunk_tf,
+                ChildOf(root.0),
+            ));
+        }
+        let groups: [(MeshBuilder, Handle<StandardMaterial>, &'static str); 3] = [
+            (m.warm, mats.window_warm.clone(), "WarmWindows"),
+            (m.cool, mats.window_cool.clone(), "CoolWindows"),
+            (m.dark, mats.window_dark.clone(), "DarkWindows"),
+        ];
+        for (b, mat, name) in groups {
+            if !b.is_empty() {
+                commands.spawn((
+                    Name::new(format!("{chunk_name}_{name}")),
+                    Mesh3d(meshes.add(b.build())),
+                    MeshMaterial3d(mat),
+                    chunk_tf,
+                    ChildOf(root.0),
+                ));
+            }
+        }
+        for (idx, b) in m.neon {
+            if !b.is_empty() {
+                commands.spawn((
+                    Name::new(format!("{chunk_name}_Neon{idx}")),
+                    Mesh3d(meshes.add(b.build())),
+                    MeshMaterial3d(mats.neon_handle(idx)),
+                    chunk_tf,
+                    ChildOf(root.0),
+                ));
+            }
+        }
     }
 }
 
-fn spawn_building(
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    mats: &CityMaterials,
-    spec: &BuildingSpec,
-    root: Entity,
-) {
+/// Build a single building's geometry in local space (origin at footprint centre).
+/// Returns the mesh builders; caller is responsible for transform/merging.
+fn build_building_meshes(spec: &BuildingSpec) -> BuildingMeshes {
     let mut m = BuildingMeshes::new();
     let mut rng = Rng::new((spec.seed as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x5A5A_00F0);
     match spec.style {
@@ -203,48 +272,7 @@ fn spawn_building(
         BuildingStyle::PanelBlock => build_panel_block(&mut m, spec, &mut rng),
         BuildingStyle::Mall => build_mall(&mut m, spec, &mut rng),
     }
-
-    let yaw = spec.facing.yaw();
-    let tf =
-        Transform::from_xyz(spec.pos.x, 0.05, spec.pos.y).with_rotation(Quat::from_rotation_y(yaw));
-    let style_name = format!("{:?}", spec.style);
-
-    if !m.matte.is_empty() {
-        commands.spawn((
-            Name::new(style_name.clone()),
-            Mesh3d(meshes.add(m.matte.build())),
-            MeshMaterial3d(mats.matte.clone()),
-            tf,
-            ChildOf(root),
-        ));
-    }
-    let groups: [(MeshBuilder, Handle<StandardMaterial>, &'static str); 3] = [
-        (m.warm, mats.window_warm.clone(), "WarmWindows"),
-        (m.cool, mats.window_cool.clone(), "CoolWindows"),
-        (m.dark, mats.window_dark.clone(), "DarkWindows"),
-    ];
-    for (b, mat, name) in groups {
-        if !b.is_empty() {
-            commands.spawn((
-                Name::new(name),
-                Mesh3d(meshes.add(b.build())),
-                MeshMaterial3d(mat),
-                tf,
-                ChildOf(root),
-            ));
-        }
-    }
-    for (idx, b) in m.neon {
-        if !b.is_empty() {
-            commands.spawn((
-                Name::new("NeonSign"),
-                Mesh3d(meshes.add(b.build())),
-                MeshMaterial3d(mats.neon_handle(idx)),
-                tf,
-                ChildOf(root),
-            ));
-        }
-    }
+    m
 }
 
 // ===========================================================================
