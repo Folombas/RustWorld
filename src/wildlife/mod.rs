@@ -11,6 +11,18 @@ pub mod rats;
 
 use bevy::prelude::*;
 
+use cats::Cat;
+use dogs::Dog;
+use ducks::Duck;
+use pigeons::Pigeon;
+use rats::Rat;
+
+/// Дистанция (м), на которой анимации животного отключаются (LOD).
+/// Далее животное рендерится (если в frustum), но его AnimationPlayer на паузе.
+pub const ANIMATION_LOD_DISTANCE: f32 = 80.0;
+/// Гистерезис (м): чтобы избежать «щёлканья» анимаций на границе LOD.
+pub const ANIMATION_LOD_HYSTERESIS: f32 = 10.0;
+
 pub struct WildlifePlugin;
 
 impl Plugin for WildlifePlugin {
@@ -20,5 +32,87 @@ impl Plugin for WildlifePlugin {
         app.add_plugins(rats::RatsPlugin);
         app.add_plugins(dogs::DogsPlugin);
         app.add_plugins(cats::CatsPlugin);
+        app.add_systems(Update, update_animation_lod);
+    }
+}
+
+/// Query для камеры.
+type CameraQuery<'w, 's> = Query<'w, 's, &'static Transform, With<Camera3d>>;
+
+/// Query для всех животных (любой вид).
+type AnimalQuery<'w, 's> = Query<
+    'w,
+    's,
+    (Entity, &'static Transform),
+    Or<(With<Pigeon>, With<Duck>, With<Rat>, With<Dog>, With<Cat>)>,
+>;
+
+/// Query для AnimationPlayer (исключаем игрока).
+type AnimPlayerQuery<'w, 's> =
+    Query<'w, 's, &'static mut AnimationPlayer, Without<crate::player::Player>>;
+
+/// Query для потомков.
+type ChildrenQuery<'w, 's> = Query<'w, 's, &'static Children>;
+
+/// Animation LOD: отключает анимации далёких животных для экономии CPU/GPU.
+///
+/// Для каждого животного вычисляется расстояние до камеры. Если расстояние
+/// превышает `ANIMATION_LOD_DISTANCE`, его AnimationPlayer ставится на паузу
+/// (`pause_all`). При приближении — возобновляется (`resume_all`).
+/// Используется гистерезис, чтобы избежать частых переключений на границе.
+fn update_animation_lod(
+    camera_q: CameraQuery,
+    animal_q: AnimalQuery,
+    mut player_q: AnimPlayerQuery,
+    children_q: ChildrenQuery,
+    mut lod_state: Local<std::collections::HashMap<Entity, bool>>,
+) {
+    let Ok(cam_tf) = camera_q.single() else {
+        return;
+    };
+    let cam_pos = cam_tf.translation;
+
+    for (entity, tf) in animal_q.iter() {
+        let dist = tf.translation.distance(cam_pos);
+        let was_paused = lod_state.get(&entity).copied().unwrap_or(false);
+
+        // Гистерезис: pause при dist > LOD + hyst, resume при dist < LOD - hyst
+        let should_pause = if was_paused {
+            dist > ANIMATION_LOD_DISTANCE - ANIMATION_LOD_HYSTERESIS
+        } else {
+            dist > ANIMATION_LOD_DISTANCE + ANIMATION_LOD_HYSTERESIS
+        };
+
+        if should_pause != was_paused {
+            // Найти AnimationPlayer среди потомков животного.
+            for child in children_q.iter_descendants(entity) {
+                if let Ok(mut player) = player_q.get_mut(child) {
+                    if should_pause {
+                        player.pause_all();
+                    } else {
+                        player.resume_all();
+                    }
+                    lod_state.insert(entity, should_pause);
+                    break; // у каждого животного ровно один AnimationPlayer
+                }
+            }
+        }
+    }
+
+    // Очистка state для удалённых сущностей (профилактика утечек).
+    lod_state.retain(|e, _| animal_q.contains(*e));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_lod_constants_reasonable() {
+        const {
+            assert!(ANIMATION_LOD_DISTANCE > 0.0);
+            assert!(ANIMATION_LOD_HYSTERESIS > 0.0);
+            assert!(ANIMATION_LOD_HYSTERESIS < ANIMATION_LOD_DISTANCE);
+        }
     }
 }
