@@ -130,10 +130,11 @@ struct GlbLampParams {
 }
 
 /// Спавнит GLB фонарь с дочерним PointLight и emissive glow sphere.
+/// `glow_mesh` — shared sphere mesh handle, created once and reused for all lamps.
 fn spawn_glb_lamp(
     commands: &mut Commands,
     params: GlbLampParams,
-    meshes: &mut ResMut<Assets<Mesh>>,
+    glow_mesh: &Handle<Mesh>,
     mats: &CityMaterials,
 ) -> Entity {
     let GlbLampParams {
@@ -186,10 +187,9 @@ fn spawn_glb_lamp(
     // Его emissive автоматически управляется day/night логикой,
     // так как использует тот же shared material (lamp_glow),
     // что и процедурные фонари (update_environment меняет его emissive).
-    let glow_mesh = meshes.add(Sphere::new(GLOW_SPHERE_RADIUS));
     commands.spawn((
         Name::new(format!("{}_Glow", name)),
-        Mesh3d(glow_mesh),
+        Mesh3d(glow_mesh.clone()),
         MeshMaterial3d(mats.lamp_glow.clone()),
         Transform::from_translation(Vec3::new(pos.x, light_height, pos.z)),
     ));
@@ -227,6 +227,9 @@ fn spawn_glb_lamps_when_ready(
         .clone()
         .expect("park_lantern.glb should have a default scene");
 
+    // Create the glow sphere mesh once and reuse it for all lamps.
+    let glow_mesh = meshes.add(Sphere::new(GLOW_SPHERE_RADIUS));
+
     let mut rng = SimpleRng(46); // fixed seed
 
     // Тёплый свет для городского фонаря, холодный для паркового.
@@ -252,7 +255,7 @@ fn spawn_glb_lamps_when_ready(
                 light_color: city_light_color,
                 light_intensity: 80.0,
             },
-            &mut meshes,
+            &glow_mesh,
             &mats,
         );
     }
@@ -276,7 +279,7 @@ fn spawn_glb_lamps_when_ready(
                 light_color: park_light_color,
                 light_intensity: 60.0,
             },
-            &mut meshes,
+            &glow_mesh,
             &mats,
         );
     }
