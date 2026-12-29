@@ -120,7 +120,13 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
 - **Smoke update**: 30 Hz → 15 Hz (`ea1890d`) — 50% mesh rebuild reduction.
 - **CLI флаги для FPS/quality**:
   `--render-scale` (`7f37d42`), `--stats` (`10a1907`),
-  `--no-shadows` (`9ddb4b6`), `--low-quality` preset (`f94d048`).
+  `--no-shadows` (`9ddb4b6`), `--low-quality` preset (`f94d048`),
+  `--no-animals` (`7d0bbe3`), `--no-cars` (`c1b91fe`),
+  `--no-glb-lamps` (`1a308d8`).
+- **Texture preprocessing**: JPG → raw bytes (`f4f9ac4`)
+  — terrain textures: 1200ms → 28ms, startup ~2s → ~0.6s
+  — Run `python3 scripts/preprocess_textures.py` to regenerate
+  — Processed files in `assets/textures_processed/` (gitignored)
 - **Perf-guard tests**: chunk ranges, merge correctness, shader octaves,
   smoke update rate, terrain/vegetation texture sizes
   (`f246954`, `0b67fdd`, `0a11929`, `58cc12e`, `b194e36`).
