@@ -49,6 +49,8 @@ pub struct DevOptions {
     /// `--render-scale <0.25..2.0>`: internal render resolution scale.
     /// Lower values improve FPS at the cost of visual sharpness.
     pub render_scale: Option<f32>,
+    /// `--stats`: print entity/mesh/material counts when exiting.
+    pub stats: bool,
 }
 
 impl DevOptions {
@@ -141,6 +143,7 @@ pub fn parse_args_from(args: &[String]) -> ParseOutcome {
                 });
             }
             "--bench" => o.bench = true,
+            "--stats" => o.stats = true,
             "--hide-hud" => o.hide_hud = true,
             "--auto-orbit" => o.auto_orbit = true,
             "--menu" => {
@@ -154,6 +157,7 @@ pub fn parse_args_from(args: &[String]) -> ParseOutcome {
                     "RustWorld flags: --time <h> --speed <h/s> --paused --cam x,y,z --look x,y,z --fov <deg>\n\
                      --exit-after <s> --bench --hide-hud --auto-orbit --menu\n\
                      --render-scale <0.25..2.0> (internal resolution scale for FPS/quality tradeoff)\n\
+                     --stats (print entity/mesh/material counts on exit)\n\
                      (--screenshot is deprecated: see README.md, section 'Скриншоты')"
                         .to_string(),
                 );
@@ -215,11 +219,22 @@ fn dev_driver(
     time: Res<Time>,
     mut exit: MessageWriter<AppExit>,
     mut st: Local<DriverState>,
+    entity_q: Query<Entity>,
+    meshes: Res<Assets<Mesh>>,
+    materials: Res<Assets<StandardMaterial>>,
 ) {
     if let Some(limit) = opts.exit_after
         && time.elapsed_secs() >= limit
         && !st.exit_written
     {
+        if opts.stats {
+            info!(
+                "STATS entities={} meshes={} materials={}",
+                entity_q.iter().count(),
+                meshes.len(),
+                materials.len()
+            );
+        }
         info!("--exit-after {limit}s reached; exiting.");
         exit.write(AppExit::Success);
         st.exit_written = true;
@@ -328,5 +343,13 @@ mod tests {
             panic!("expected Run");
         };
         assert_eq!(o.render_scale, None, "scale < 0.25 must be rejected");
+    }
+
+    #[test]
+    fn stats_flag_parses() {
+        let ParseOutcome::Run(o) = parse_args_from(&args(&["--stats"])) else {
+            panic!("expected Run");
+        };
+        assert!(o.stats, "--stats must set the stats flag");
     }
 }
