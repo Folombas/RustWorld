@@ -121,19 +121,17 @@ mod tests {
     /// пересмотреть спавн или добавить pooling.
     #[test]
     fn test_total_animal_count_within_budget() {
-        const {
-            // Current spawn counts (deterministic, from each plugin):
-            // pigeons: 24, ducks: 8, rats: 8, dogs: 3, cats: 3 = 46 total.
-            // With animation LOD (>80m paused), active animated agents in view
-            // are a fraction of this. Hard budget: 64 animals max.
-            const TOTAL_BUDGET: usize = 64;
-            const CURRENT_TOTAL: usize = 24 + 8 + 8 + 3 + 3; // 46
-            assert!(
-                CURRENT_TOTAL <= TOTAL_BUDGET,
-                "animal count {} exceeds budget {}",
-                CURRENT_TOTAL,
-                TOTAL_BUDGET
-            );
-        }
+        // Current spawn counts (deterministic, from each plugin):
+        // pigeons: 24, ducks: 8, rats: 8, dogs: 3, cats: 3 = 46 total.
+        // With animation LOD (>80m paused), active animated agents in view
+        // are a fraction of this. Hard budget: 64 animals max.
+        let total_budget = 64usize;
+        let current_total = 24 + 8 + 8 + 3 + 3; // 46
+        assert!(
+            current_total <= total_budget,
+            "animal count {} exceeds budget {}",
+            current_total,
+            total_budget
+        );
     }
 }
