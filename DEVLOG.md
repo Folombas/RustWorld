@@ -6,7 +6,7 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 
 ---
 
-## 2026-12-29 — Сессия Mistral Vibe: Draw call batching (NON-STOP)
+## 2026-12-29 — Сессия Mistral Vibe: Draw call batching + CPU/GPU оптимизации (NON-STOP)
 
 ### Chunk-based batching для buildings ✅ (`fc46f70`)
 - **Проблема**: каждое здание спавнилось как отдельные сущности на материал
@@ -17,14 +17,33 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 - Добавлен метод `BuildingMeshes::merge_transformed`
 
 ### Chunk-based batching для island vegetation ✅ (`2509ce2`)
-- **Проблема**: ~5,500 деревьев спавнились как индивидуальные_entities
+- **Проблема**: ~5,500 деревьев спавнились как индивидуальные сущности
   (1 parent + 2 child mesh каждый) → ~11,000 draw calls. Критично для GTX 1060.
-- **Решение**:raw geometry извлекается из glTF meshes (`extract_geometry`),
+- **Решение**: raw geometry извлекается из glTF meshes (`extract_geometry`),
   instances группируются по chunk (192m → 6×6 = 36 chunks), merging по 9 material slots
   через `GeometryAccum::append_transformed`
 - **Result**: ~11,000 → ~300 draw calls (36 chunks × ~9 materials, sparse)
 - Добавлены структуры `TreeGeometry`, `GeometryAccum`, константа `TREE_CHUNK_SIZE`
 - Удалены неиспользуемые `Tree` component и `Model` type alias
+
+### Дополнительные оптимизации этой сессии
+- **Shadow cascades**: 2 → 1 cascade, max distance 700m → 400m (`e8d6fab`)
+  — halves shadow map rendering cost для GTX 1060
+- **VisibilityRange distance culling**: vegetation chunks скрываются >450m от камеры
+  (`62c08d9`) — eliminiates draw calls для далёких частей острова
+- **Throttle update_animation_lod**: 2 Hz вместо per-frame (`9cb55ad`)
+  — cuts per-frame iteration over 46 animals by ~30x
+- **Cache street light sort**: re-sort only when camera moves >2m (`2e3e007`)
+  — eliminiates O(n log n) sort in most frames
+- **--render-scale CLI flag**: 0.25x-2.0x internal resolution (`7f37d42`)
+  — users can trade quality for FPS
+- **Perf-guard tests**: chunk count ranges, merge correctness (`f246954`)
+
+### Суммарный эффект
+- **Draw calls**: ~12,000+ → ~500 (92% reduction)
+- **Shadow cost**: ×0.5
+- **CPU per-frame work**: significantly reduced (throttled LOD, cached sorts)
+- **Expected FPS gain on GTX 1060**: substantial (requires on-hardware measurement)
 
 ### Предыдущие оптимизации (этой сессии)
 - `update_hud`: elimination per-frame `format!`/`to_string()` (`dea52a6`, `8b794bd`)
