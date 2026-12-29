@@ -44,6 +44,16 @@
 (Khronos glTF Blender I/O v4.0.44) для корректной загрузки.
 Поведение (idle/walk/fly) реализовано через трансформы, не через анимации скелета.
 
+## Утки
+
+`models/duck.glb` — низкополигональная утка с скелетом (20 костей) и 4 анимациями
+(idle, walk, attack, dead). ~452 вершины.
+Источник: [Gobkit Free Animal Pack](https://gobkit.itch.io/gobkit-free-animal-pack),
+лицензия **CC0 1.0** (public domain). Файл: `Duck.glb`.
+Исходный размер модели ~467 units → в игре масштаб 0.001 (утка ~0.47 м).
+Поведение (Swim/Idle на воде + процедурное покачивание) реализовано в
+`src/wildlife/ducks.rs`.
+
 ## Жители
 
 Модели собраны скриптом `tools/blender/people_generate.py` в расширении Blender
