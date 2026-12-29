@@ -35,6 +35,12 @@ env -u LD_LIBRARY_PATH cargo run            # игра (см. примечани
 env -u LD_LIBRARY_PATH cargo run -- --bench --exit-after 10   # замер FPS
 ```
 
+**CLI флаги для FPS/quality tradeoff (GTX 1060 target):**
+- `--render-scale <0.25..2.0>` — масштаб внутренней отрисовки (ниже = больше FPS)
+- `--no-shadows` — отключить тени солнца (максимум FPS)
+- `--stats` — вывести entity/mesh/material counts при выходе
+- Комбинация для максимума: `--no-shadows --render-scale 0.5`
+
 **Важно — чёрный экран:** если окно чёрное, вероятно `LD_LIBRARY_PATH` указывает на
 старую `libstdc++.so.6` (так бывает в окружении агентских терминалов) и Vulkan ICD не
 загружаются. Лечится `env -u LD_LIBRARY_PATH`. Это окруженческий фактор, не баг игры.
