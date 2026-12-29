@@ -60,12 +60,13 @@ pub fn create(
     materials: &mut Assets<TerrainMaterial>,
 ) -> Handle<TerrainMaterial> {
     let started = std::time::Instant::now();
-    // Albedo carries most of what the eye sees, so it keeps the full 2K; normals and
-    // AO/roughness are fine at 1K and that saves video memory.
+    // All maps at 1K max (albedo was 2K, normal/arm were 1K):
+    // 4x less data for albedo, faster loading, minimal visual
+    // impact on the GTX 1060 target hardware.
     let (albedo, normal, arm) = std::thread::scope(|s| {
-        let a = s.spawn(|| build_array("diff", 2048, true));
-        let n = s.spawn(|| build_array("nor_gl", 1024, false));
-        let r = s.spawn(|| build_array("arm", 1024, false));
+        let a = s.spawn(|| build_array("diff", 1024, true));
+        let n = s.spawn(|| build_array("nor_gl", 512, false));
+        let r = s.spawn(|| build_array("arm", 512, false));
         (a.join().unwrap(), n.join().unwrap(), r.join().unwrap())
     });
     info!("terrain textures: {} ms", started.elapsed().as_millis());
