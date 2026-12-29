@@ -58,3 +58,24 @@ fn no_legacy_sky_shader_references() {
         "legacy sky shader reference found"
     );
 }
+
+#[test]
+fn shader_octave_counts_within_perf_budget() {
+    // Perf-guard: fragment shader noise octave counts must stay within
+    // budget for the GTX 1060 target hardware. Exceeding these limits
+    // indicates a regression in shader optimization.
+    let water = read_shader("shaders/water.wesl");
+    // wave_slope should have at most 3 octaves (was 4, reduced for perf).
+    assert!(
+        water.contains("k < 3"),
+        "water.wesl: wave_slope octave count increased beyond 3 (perf regression)"
+    );
+
+    let terrain = read_shader("shaders/terrain.wesl");
+    // fbm should have at most 2 octaves (was 3, reduced for perf).
+    // Check that the third octave (p * 4.37) is not present.
+    assert!(
+        !terrain.contains("p * 4.37"),
+        "terrain.wesl: fbm third octave present (perf regression)"
+    );
+}
