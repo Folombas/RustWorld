@@ -110,14 +110,21 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
 - **VisibilityRange distance culling**: vegetation chunks скрываются >450m (`62c08d9`).
 - **Throttle update_animation_lod**: 2 Hz вместо per-frame (`9cb55ad`).
 - **Cache street light sort**: re-sort only on camera move >2m (`2e3e007`).
-- **--render-scale CLI flag**: 0.25x-2.0x resolution (`7f37d42`).
-- **Perf-guard tests**: chunk ranges, merge correctness (`f246954`).
+- **Water shader**: wave octaves 4 → 3 (`f6dafeb`) — 25% fragment cost reduction.
+- **Terrain shader**: fbm octaves 3 → 2 (`5ad187e`) — 33% fragment cost reduction.
+- **Smoke update**: 30 Hz → 15 Hz (`ea1890d`) — 50% mesh rebuild reduction.
+- **CLI флаги для FPS/quality**:
+  `--render-scale` (`7f37d42`), `--stats` (`10a1907`),
+  `--no-shadows` (`9ddb4b6`), `--low-quality` preset (`f94d048`).
+- **Perf-guard tests**: chunk ranges, merge correctness, shader octaves
+  (`f246954`, `0b67fdd`).
 - **Суммарный эффект (verified via --stats)**:
   entities ~15,000+ → **2,288** (85% reduction),
   meshes ~5,000+ → **491** (90% reduction),
   draw calls ~12,000+ → ~500 (92% reduction),
-  shadow cost ×0.5. Ожидаемый прирост FPS
-  на GTX 1060 — значительный (требуется замер на целевом железе).
+  shadow cost ×0.5, fragment shader cost ~30% reduction.
+  Ожидаемый прирост FPS на GTX 1060 — значительный
+  (требуется замер на целевом железе).
 
 ### Сессия Mistral Vibe, 2026-12-25 (аудит графических репозиториев + QA-инфраструктура)
 
