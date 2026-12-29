@@ -63,7 +63,7 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 - **Draw calls**: ~12,000+ → ~500 (92% reduction)
 - **Shadow cost**: ×0.5 (1 cascade instead of 2)
 - **Startup time**: ~2s → ~0.6s (texture preprocessing)
-- **Tests**: 94 green (84 unit + 6 asset + 4 shader)
+- **Tests**: 95 green (85 unit + 6 asset + 4 shader)
 - **Expected FPS gain on GTX 1060**: substantial (requires on-hardware measurement)
 
 ### Предыдущие оптимизации (этой сессии)
