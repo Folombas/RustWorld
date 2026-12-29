@@ -46,6 +46,8 @@ FPS «До/После», коммиты, отложенное. Это рабоч
   `--no-animals` (`7d0bbe3`), `--no-cars` (`c1b91fe`)
 - **Perf-guard tests**: chunk ranges, merge correctness, shader octaves,
   smoke update rate (`f246954`, `0b67fdd`, `0a11929`)
+- **Bench.sh quality comparison**: added plaza-lowqual and plaza-noanimals
+  scenes for FPS/quality tradeoff analysis (`cf43784`)
 
 ### Суммарный эффект (verified via --stats in sandbox)
 - **Entities**: ~15,000+ → **2,288** (85% reduction)
