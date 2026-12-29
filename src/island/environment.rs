@@ -18,8 +18,10 @@ pub struct IslandEnvPlugin;
 
 impl Plugin for IslandEnvPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, load_vegetation)
-            .add_systems(Update, spawn_vegetation);
+        app.add_systems(Startup, load_vegetation).add_systems(
+            Update,
+            spawn_vegetation.run_if(not(resource_exists::<VegetationSpawned>)),
+        );
     }
 }
 
@@ -30,6 +32,10 @@ struct VegetationAssets {
     gltf: Handle<Gltf>,
     spawned: bool,
 }
+
+/// Marker that vegetation has been spawned (for run condition).
+#[derive(Resource)]
+struct VegetationSpawned;
 
 fn load_vegetation(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.insert_resource(VegetationAssets {
@@ -514,6 +520,7 @@ fn spawn_vegetation(
         }
     }
     info!("vegetation: {count} instances batched into {spawned_meshes} chunk meshes");
+    commands.insert_resource(VegetationSpawned);
 }
 
 #[cfg(test)]
