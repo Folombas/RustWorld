@@ -174,9 +174,9 @@ pub fn setup_lights(mut commands: Commands, mut media: ResMut<Assets<ScatteringM
         },
         SunDisk::EARTH,
         CascadeShadowConfigBuilder {
-            num_cascades: 2,
-            first_cascade_far_bound: 70.0,
-            maximum_distance: 700.0,
+            num_cascades: 1,
+            first_cascade_far_bound: 120.0,
+            maximum_distance: 400.0,
             ..default()
         }
         .build(),
