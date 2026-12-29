@@ -12,11 +12,20 @@ else
   BUILD=(cargo run --)
 fi
 
+# Number of FPS samples to collect per scene (from --bench output).
+# More samples = more stable median on noisy shared machines.
+SAMPLES=8
+# Warm-up time before measuring (seconds).
+WARMUP=4
+# Total run time per scene (seconds).
+RUNTIME=20
+
 run_view() {
   local name=$1; shift
   local samples
-  samples=$(env -u LD_LIBRARY_PATH timeout 90 "${BUILD[@]}" --bench --exit-after 16 "$@" 2>&1 \
-    | grep -oP 'fps=\K[0-9.]+' | tail -6)
+  samples=$(env -u LD_LIBRARY_PATH timeout $((RUNTIME + 30)) "${BUILD[@]}" \
+    --bench --exit-after "$RUNTIME" "$@" 2>&1 \
+    | grep -oP 'fps=\K[0-9.]+' | tail -n "$SAMPLES")
   if [[ -z "$samples" ]]; then
     echo "$name: NO SAMPLES"
     return
@@ -31,13 +40,23 @@ run_view() {
       median = v[int((n+1)/2)];
       low1 = v[1];
       max = v[n];
-      printf "%-14s median=%5.1f  1%%low=%5.1f  max=%5.1f  avg=%5.1f  (n=%d)\n",
+      printf "%-16s median=%5.1f  1%%low=%5.1f  max=%5.1f  avg=%5.1f  (n=%d)\n",
         name, median, low1, max, sum/n, n;
     }'
 }
 
 echo "== RustWorld benchmark ($PROFILE, GTX 1060 target, shared machine) =="
-run_view center      --cam 190,260,80  --look 190,0,80
-run_view center-pause --time 13 --cam 190,260,80 --look 190,0,80
-run_view industry    --cam 264,140,190 --look 264,0,327
-run_view slums       --cam 173,55,290  --look 173,8,200
+echo "== Scenes: $SAMPLES samples each, ${RUNTIME}s runtime =="
+
+# --- Day scenes ---
+run_view center-day      --time 13 --cam 190,260,80  --look 190,0,80
+run_view plaza-day       --time 13 --cam 190,30,40   --look 190,0,12
+run_view waterfront      --time 13 --cam 175,8,-40   --look 167.56,0.5,-48.86
+run_view industry        --time 13 --cam 264,140,190 --look 264,0,327
+run_view slums           --time 13 --cam 173,55,290  --look 173,8,200
+
+# --- Night scenes (lamps on) ---
+run_view plaza-night     --time 22 --cam 190,30,40   --look 190,0,12
+run_view waterfront-night --time 22 --cam 175,8,-40  --look 167.56,0.5,-48.86
+
+echo "== Benchmark complete =="
