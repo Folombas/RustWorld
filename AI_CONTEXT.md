@@ -121,8 +121,9 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
 - **CLI флаги для FPS/quality**:
   `--render-scale` (`7f37d42`), `--stats` (`10a1907`),
   `--no-shadows` (`9ddb4b6`), `--low-quality` preset (`f94d048`).
-- **Perf-guard tests**: chunk ranges, merge correctness, shader octaves
-  (`f246954`, `0b67fdd`).
+- **Perf-guard tests**: chunk ranges, merge correctness, shader octaves,
+  smoke update rate, terrain/vegetation texture sizes
+  (`f246954`, `0b67fdd`, `0a11929`, `58cc12e`, `b194e36`).
 - **Суммарный эффект (verified via --stats)**:
   entities ~15,000+ → **2,288** (85% reduction),
   meshes ~5,000+ → **491** (90% reduction),
