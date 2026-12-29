@@ -222,6 +222,7 @@ pub fn advance_clock(time: Res<Time>, mut cycle: ResMut<DayCycle>) {
 
 #[allow(clippy::too_many_arguments)]
 pub fn update_environment(
+    time: Res<Time>,
     cycle: Res<DayCycle>,
     mut sun_q: Query<&mut DirectionalLight, (With<SunLight>, Without<MoonLight>)>,
     mut moon_q: Query<&mut DirectionalLight, (With<MoonLight>, Without<SunLight>)>,
@@ -232,6 +233,7 @@ pub fn update_environment(
     mut lamp_lights: Query<(&mut PointLight, &LampLight, &mut Visibility)>,
     mut last_hour: Local<f32>,
     mut last_phase: Local<Option<TimeOfDayPhase>>,
+    mut emissive_accum: Local<f32>,
     opts: Option<Res<crate::dev::DevOptions>>,
 ) {
     let no_shadows = opts.map(|o| o.no_shadows).unwrap_or(false);
@@ -333,6 +335,15 @@ pub fn update_environment(
     }
 
     // ---- Emissive materials -----------------------------------------------------
+    // Throttle emissive updates to 10 Hz — the values change very slowly
+    // (over game hours), so per-frame updates are imperceptible and wasteful.
+    // Sun/moon/lamp position updates above remain at full frame rate.
+    *emissive_accum += time.delta_secs();
+    if *emissive_accum < 0.1 {
+        return;
+    }
+    *emissive_accum = 0.0;
+
     let set_emissive =
         |std_mats: &mut Assets<StandardMaterial>, h: &Handle<StandardMaterial>, e: LinearRgba| {
             if let Some(mut m) = std_mats.get_mut(h) {
