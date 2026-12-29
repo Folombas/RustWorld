@@ -291,3 +291,22 @@ fn bleed_colour(img: &mut image::RgbaImage) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn test_terrain_texture_sizes_within_budget() {
+        // Perf-guard: terrain texture sizes must stay within budget for
+        // the GTX 1060 6GB target. Check the source contains the reduced
+        // sizes (albedo 1024, normal/arm 512).
+        let source = include_str!("terrain_material.rs");
+        assert!(
+            source.contains("build_array(\"diff\", 1024"),
+            "terrain albedo size increased beyond 1024 (VRAM regression)"
+        );
+        assert!(
+            source.contains("build_array(\"nor_gl\", 512"),
+            "terrain normal size increased beyond 512 (VRAM regression)"
+        );
+    }
+}
