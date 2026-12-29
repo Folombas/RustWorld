@@ -61,12 +61,23 @@ type ChildrenQuery<'w, 's> = Query<'w, 's, &'static Children>;
 /// (`pause_all`). При приближении — возобновляется (`resume_all`).
 /// Используется гистерезис, чтобы избежать частых переключений на границе.
 fn update_animation_lod(
+    time: Res<Time>,
     camera_q: CameraQuery,
     animal_q: AnimalQuery,
     mut player_q: AnimPlayerQuery,
     children_q: ChildrenQuery,
     mut lod_state: Local<std::collections::HashMap<Entity, bool>>,
+    mut accum: Local<f32>,
 ) {
+    // Throttle: LOD state doesn't need per-frame updates. 2 Hz is plenty
+    // for distance-based animation pausing and cuts per-frame iteration
+    // over all animals by ~30x at 60 FPS.
+    *accum += time.delta_secs();
+    if *accum < 0.5 {
+        return;
+    }
+    *accum = 0.0;
+
     let Ok(cam_tf) = camera_q.single() else {
         return;
     };
