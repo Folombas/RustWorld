@@ -349,7 +349,8 @@ pub fn spawn_water(
     .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0f32; 2]; vertex_count])
     .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, vec![[0.0f32; 2]; vertex_count])
     .with_inserted_indices(Indices::U32(indices));
-    write_surface(&mut mesh, &sim, &hm);
+    let mut scratch = Vec::new();
+    write_surface(&mut mesh, &sim, &hm, &mut scratch);
     fix_ring_winding(&mut mesh);
 
     commands.spawn((
@@ -404,6 +405,7 @@ pub fn update_water_mesh(
     surface: Query<&Mesh3d, With<WaterSurface>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut accum: Local<f32>,
+    mut surface_scratch: Local<Vec<f32>>,
 ) {
     if !sim.changed {
         return;
@@ -421,23 +423,30 @@ pub fn update_water_mesh(
         return;
     };
     if let Some(mut mesh) = meshes.get_mut(&handle.0) {
-        write_surface(&mut mesh, &sim, &hm);
+        write_surface(&mut mesh, &sim, &hm, &mut surface_scratch);
     }
 }
 
 /// Writes water surface heights, normals, depth (uv0.x) and flow velocity (uv1) into the mesh.
-fn write_surface(mesh: &mut Mesh, sim: &WaterSim, hm: &Heightmap) {
+/// `scratch` is a reusable buffer for precomputed surface heights (avoids recomputing
+/// the surface closure 5x per vertex: once for position, 4x for normal).
+fn write_surface(mesh: &mut Mesh, sim: &WaterSim, hm: &Heightmap, scratch: &mut Vec<f32>) {
     let n = SIDE;
-    let surface = |i: usize, j: usize| {
-        let idx = j * n + i;
+    let total = n * n;
+
+    // Precompute all surface heights once into the scratch buffer.
+    scratch.clear();
+    scratch.reserve(total);
+    for idx in 0..total {
         let d = sim.depth[idx];
-        // Dry points sink under the ground so the surface fades out along the shore.
-        if d > 0.01 {
+        let h = if d > 0.01 {
             hm.height[idx] + d - CITY_ELEV
         } else {
             hm.height[idx] - 0.4 - CITY_ELEV
-        }
-    };
+        };
+        scratch.push(h);
+    }
+    let surface = |i: usize, j: usize| scratch[j * n + i];
 
     if let Some(VertexAttributeValues::Float32x3(pos)) =
         mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
