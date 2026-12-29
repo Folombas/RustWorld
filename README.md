@@ -132,6 +132,7 @@ cargo run -- --help            # список CLI-флагов
 --low-quality          preset: --no-shadows + --render-scale 0.5 (максимум FPS)
 --no-animals           отключить животных (максимум FPS)
 --no-cars              отключить припаркованные машины (максимум FPS)
+--no-glb-lamps         отключить GLB-модели фонарей (максимум FPS)
 ```
 
 Примеры:
@@ -143,7 +144,7 @@ cargo run -- --bench --exit-after 14
 cargo run -- --render-scale 0.75    # снизить разрешение для повышения FPS
 cargo run -- --no-shadows --render-scale 0.5  # максимум FPS на слабой видеокарте
 cargo run -- --low-quality          # один флаг для максимума FPS
-cargo run -- --low-quality --no-animals --no-cars  # абсолютный максимум FPS
+cargo run -- --low-quality --no-animals --no-cars --no-glb-lamps  # абсолютный максимум FPS
 ```
 
 ### Скриншоты
