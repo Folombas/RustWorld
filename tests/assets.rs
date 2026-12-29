@@ -45,6 +45,8 @@ fn models_and_shaders_exist() {
     for rel in [
         "models/trees.glb",
         "models/hero.glb",
+        "models/pigeon.glb",
+        "models/duck.glb",
         "models/cars/classic.glb",
         "models/cars/modern.glb",
         "models/cars/wedge.glb",
@@ -53,6 +55,18 @@ fn models_and_shaders_exist() {
         "terrain/springs.txt",
     ] {
         require_file(rel);
+    }
+}
+
+#[test]
+fn glb_models_have_valid_magic() {
+    for rel in ["models/hero.glb", "models/pigeon.glb", "models/duck.glb"] {
+        let path = require_file(rel);
+        let bytes = std::fs::read(&path).expect("read failed");
+        assert!(bytes.len() >= 12, "{rel}: truncated GLB header");
+        assert_eq!(&bytes[0..4], b"glTF", "{rel}: wrong magic (expected glTF)");
+        let version = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
+        assert_eq!(version, 2, "{rel}: expected glTF version 2, got {version}");
     }
 }
 
