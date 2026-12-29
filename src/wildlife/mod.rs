@@ -27,6 +27,16 @@ pub struct WildlifePlugin;
 
 impl Plugin for WildlifePlugin {
     fn build(&self, app: &mut App) {
+        // Check --no-animals CLI flag: skip all wildlife plugins for maximum FPS.
+        let no_animals = app
+            .world()
+            .get_resource::<crate::dev::DevOptions>()
+            .map(|o| o.no_animals)
+            .unwrap_or(false);
+        if no_animals {
+            info!("wildlife: disabled via --no-animals flag");
+            return;
+        }
         app.add_plugins(pigeons::PigeonsPlugin);
         app.add_plugins(ducks::DucksPlugin);
         app.add_plugins(rats::RatsPlugin);

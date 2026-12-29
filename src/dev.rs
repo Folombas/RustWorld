@@ -55,6 +55,8 @@ pub struct DevOptions {
     pub no_shadows: bool,
     /// `--low-quality`: preset combining reduced render scale + no shadows.
     pub low_quality: bool,
+    /// `--no-animals`: skip spawning wildlife for maximum FPS.
+    pub no_animals: bool,
 }
 
 impl DevOptions {
@@ -156,6 +158,7 @@ pub fn parse_args_from(args: &[String]) -> ParseOutcome {
                     o.render_scale = Some(0.5);
                 }
             }
+            "--no-animals" => o.no_animals = true,
             "--hide-hud" => o.hide_hud = true,
             "--auto-orbit" => o.auto_orbit = true,
             "--menu" => {
@@ -172,6 +175,7 @@ pub fn parse_args_from(args: &[String]) -> ParseOutcome {
                      --stats (print entity/mesh/material counts on exit)\n\
                      --no-shadows (disable sun shadow maps for maximum FPS)\n\
                      --low-quality (preset: --no-shadows + --render-scale 0.5)\n\
+                     --no-animals (skip wildlife spawning for maximum FPS)\n\
                      (--screenshot is deprecated: see README.md, section 'Скриншоты')"
                         .to_string(),
                 );
@@ -387,5 +391,13 @@ mod tests {
             Some(0.5),
             "--low-quality must imply render-scale 0.5"
         );
+    }
+
+    #[test]
+    fn no_animals_flag_parses() {
+        let ParseOutcome::Run(o) = parse_args_from(&args(&["--no-animals"])) else {
+            panic!("expected Run");
+        };
+        assert!(o.no_animals, "--no-animals must set the flag");
     }
 }
