@@ -409,10 +409,10 @@ pub fn update_water_mesh(
         return;
     }
     // The simulation runs at 30 Hz; rewriting all ~66k surface vertices is
-    // expensive, so push mesh updates at 2 Hz. `changed` stays set so the
+    // expensive, so push mesh updates at 1 Hz. `changed` stays set so the
     // next frame retries until the accumulator allows a write.
     *accum += time.delta_secs();
-    if *accum < 1.0 / 2.0 {
+    if *accum < 1.0 {
         return;
     }
     *accum = 0.0;
@@ -591,12 +591,12 @@ mod perf_tests {
     #[test]
     fn test_water_mesh_update_rate_within_budget() {
         // Perf-guard: water mesh update should be throttled to at most
-        // 2 Hz for the GTX 1060 target hardware. Check the source
-        // contains the 2 Hz throttle constant.
+        // 1 Hz for the GTX 1060 target hardware. Check the source
+        // contains the 1 Hz throttle constant.
         let source = include_str!("water.rs");
         assert!(
-            source.contains("1.0 / 2.0"),
-            "water mesh update rate increased beyond 2 Hz (perf regression)"
+            source.contains("if *accum < 1.0 {"),
+            "water mesh update rate increased beyond 1 Hz (perf regression)"
         );
     }
 }
