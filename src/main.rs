@@ -25,6 +25,7 @@ mod player;
 mod state;
 mod ui;
 mod util;
+mod wildlife;
 mod world;
 
 use bevy::prelude::*;
@@ -38,6 +39,7 @@ use menu::MenuPlugin;
 use player::PlayerPlugin;
 use state::GameStatePlugin;
 use ui::UiPlugin;
+use wildlife::WildlifePlugin;
 use world::WorldPlugin;
 
 fn main() {
@@ -82,6 +84,7 @@ fn main() {
         GameStatePlugin,
         MenuPlugin,
         PlayerPlugin,
+        WildlifePlugin,
         UiPlugin,
         // DevPlugin needs DayCycle (EnvPlugin) and HudPrefs (UiPlugin).
         DevPlugin,
