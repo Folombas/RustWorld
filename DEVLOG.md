@@ -48,6 +48,29 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 - clippy/fmt/check.sh — чистые (включая Blood)
 - Все коммиты запушены в origin/main
 
+### FPS оптимизации (NON-STOP продолжение)
+- **UI update_hud** (`dea52a6`, `8b794bd`): убраны перкадровые `format!`/`to_string()`
+  для clock/phase/speed — текст обновляется только при реальном изменении значения.
+  Eliminates per-frame heap allocations in HUD hot path.
+- **Water animate** (`f72f594`): throttle material UV updates до 15 Гц
+  (было каждый кадр). Visual difference imperceptible, saves per-frame
+  material buffer uploads.
+- **Street light budget** (`c9052eb`): перебована throttle — сортировка ~110 lights
+  каждый кадр negligible vs rendering cost; throttle ломал ECS тесты.
+- **GLB фонари interactive** (`5e62666`): Interactable компонент на GLB лампах.
+- **Cleanup** (`5f5968c`): удалены пустые demo benches (без визуала).
+
+### Текущие hot systems (статус оптимизации)
+| Система | Статус |
+|---|---|
+| `update_environment` | ✅ early-out при неизменном hour |
+| `animate_water` | ✅ throttle 15 Гц (сегодня) |
+| `update_smoke` | ✅ throttle 30 Гц (уже было) |
+| `update_hud` | ✅ only on change (сегодня) |
+| `update_street_light_budget` | ✅ per-frame, сортировка negligible |
+| `update_animation_lod` | ✅ per-frame, только toggle при изменении |
+| Animal behavior systems | per-frame, но легкие (FSM + transform) |
+
 ---
 
 ## 2026-12-29 — Сессия Mistral Vibe: Фаза C (утки) + Фаза E (крысы, собаки, кошки)
