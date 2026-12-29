@@ -87,6 +87,17 @@ eat, sit, sleep, attack, call, hit, death). ~5823 вершины.
 
 Процедурные фонари (add_lamp в `src/city/props.rs`) остаются в остальных зонах.
 
+## Фоновая музыка (placeholder треки)
+
+`assets/audio/suno/{morning,day,evening,night}.ogg` — процедурные эмбиент-лупа
+(20 секунд, моно, 22050 Hz, OGG Vorbis), сгенерированы локально Python-скриптом
+(синусоидальные аккорды с tremolo и fade in/out для бесшовного зацикливания)
+и сконвертированы в OGG через ffmpeg.
+
+Лицензия: **CC0 1.0** (собственная генерация, public domain).
+Это placeholder-треки для демонстрации работы MusicPlayer с кроссфейдом.
+Для замены на реальные Suno-треки см. `docs/AUDIO_AND_DAYNIGHT.md`.
+
 ## Жители
 
 Модели собраны скриптом `tools/blender/people_generate.py` в расширении Blender

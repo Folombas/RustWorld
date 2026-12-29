@@ -85,6 +85,23 @@ fn glb_models_have_valid_magic() {
 }
 
 #[test]
+fn audio_tracks_exist() {
+    // Placeholder ambient loops for the 4 day phases (OGG Vorbis).
+    for rel in [
+        "audio/suno/morning.ogg",
+        "audio/suno/day.ogg",
+        "audio/suno/evening.ogg",
+        "audio/suno/night.ogg",
+    ] {
+        let path = require_file(rel);
+        let bytes = std::fs::read(&path).expect("read failed");
+        // OGG Vorbis magic: "OggS"
+        assert!(bytes.len() >= 4, "{rel}: truncated OGG header");
+        assert_eq!(&bytes[0..4], b"OggS", "{rel}: wrong magic (expected OggS)");
+    }
+}
+
+#[test]
 fn photo_textures_exist() {
     // One diff/normal/ARM triple per material family used by the terrain shader.
     for family in [

@@ -72,19 +72,36 @@
 
 ```
 assets/audio/suno/
-├── morning.ogg
-├── day.ogg
-├── evening.ogg
-└── night.ogg
+├── morning.ogg   ← placeholder (процедурный, CC0)
+├── day.ogg       ← placeholder (процедурный, CC0)
+├── evening.ogg   ← placeholder (процедурный, CC0)
+└── night.ogg     ← placeholder (процедурный, CC0)
 ```
 
-### Тесты
+Текущие файлы — процедурные placeholder-лупа (20 сек, CC0), сгенерированные
+локально. MusicPlayer уже загружает и проигрывает их с кроссфейдом 2 сек.
 
-7 unit-тестов в `src/audio.rs`:
-- `test_music_config_defaults` — значения по умолчанию
-- `test_crossfade_volumes_start/mid/end/clamped` — логика кроссфейда
-- `test_music_player_default` — состояние по умолчанию
-- `test_track_paths` — пути к трекам
+### Как заменить placeholder на реальные Suno-треки
+
+1. **Сгенерируйте 4 трека через [Suno AI](https://suno.ai)**:
+   - `morning`: "gentle acoustic morning, birds chirping, soft piano, peaceful"
+   - `day`: "upbeat city ambience, light percussion, daytime"
+   - `evening`: "warm sunset, mellow guitar, contemplative evening"
+   - `night`: "dark ambient night, soft pads, quiet city at night"
+2. **Конвертируйте в OGG** (Vorbis, ~20-30 сек loopable):
+   ```bash
+   ffmpeg -i suno_track.wav -c:a libvorbis -q:a 4 assets/audio/suno/morning.ogg
+   ```
+3. **Замените файлы** в `assets/audio/suno/` (те же имена: `morning.ogg`,
+   `day.ogg`, `evening.ogg`, `night.ogg`).
+4. **Перезапустите игру** — MusicPlayer автоматически подхватит новые треки
+   с кроссфейдом 2 сек при смене `TimeOfDayPhase`.
+5. **Обновите CREDITS.md** — укажите источник и лицензию новых треков.
+
+Требования к трекам:
+- Формат: OGG Vorbis (или WAV/MP3 — Bevy поддерживает все)
+- Длительность: 20-60 сек (loopable, с fade in/out для бесшовного зацикливания)
+- Громкость: нормализована к -14 LUFS ( MusicConfig.volume = 0.5 по умолчанию)
 
 ## План генерации Suno-треков (future work)
 
