@@ -54,6 +54,16 @@ pub struct GlbLampsPlugin;
 
 impl Plugin for GlbLampsPlugin {
     fn build(&self, app: &mut App) {
+        // Check --no-glb-lamps CLI flag: skip GLB lamp models for maximum FPS.
+        let no_glb_lamps = app
+            .world()
+            .get_resource::<crate::dev::DevOptions>()
+            .map(|o| o.no_glb_lamps)
+            .unwrap_or(false);
+        if no_glb_lamps {
+            info!("glb_lamps: disabled via --no-glb-lamps flag");
+            return;
+        }
         app.add_systems(Startup, setup_glb_lamps.in_set(SetupSet::Props))
             .add_systems(
                 Update,
