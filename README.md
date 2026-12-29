@@ -138,6 +138,7 @@ cargo run -- --time 13 --cam 130,90,110 --look 0,0,-70 --fov 50 --exit-after 20
 cargo run -- --time 20.85 --hide-hud --exit-after 20
 cargo run -- --bench --exit-after 14
 cargo run -- --render-scale 0.75    # снизить разрешение для повышения FPS
+cargo run -- --no-shadows --render-scale 0.5  # максимум FPS на слабой видеокарте
 ```
 
 ### Скриншоты
