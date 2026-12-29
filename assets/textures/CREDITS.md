@@ -54,6 +54,24 @@
 Поведение (Swim/Idle на воде + процедурное покачивание) реализовано в
 `src/wildlife/ducks.rs`.
 
+## Крысы, собаки, кошки (Фаза E)
+
+**`models/rat.glb`** — крыса с скелетом и 4 анимациями (idle, walk, attack, dead).
+~646 вершин. Источник: [Gobkit Free Animal Pack](https://gobkit.itch.io/gobkit-free-animal-pack),
+лицензия **CC0 1.0**. Файл: `Rat.glb`. Исходный размер ~5.8 units → масштаб 0.05 (крыса ~0.29 м).
+Пересохранена через Blender 4.0.2. Поведение в `src/wildlife/rats.rs`.
+
+**`models/dog.glb`** — корги с скелетом и 4 анимациями (idle, walk, attack, dead).
+~527 вершин. Источник: [Gobkit Free Animal Pack](https://gobkit.itch.io/gobkit-free-animal-pack),
+лицензия **CC0 1.0**. Файл: `Corgi.glb`. Исходный размер ~441 units → масштаб 0.0015 (корги ~0.66 м).
+Пересохранена через Blender 4.0.2. Поведение в `src/wildlife/dogs.rs`.
+
+**`models/cat.glb`** — кот с скелетом и 12 анимациями (idle, idle_alt, walk, run, jump,
+eat, sit, sleep, attack, call, hit, death). ~5823 вершины.
+Источник: [Vuena/free-low-poly-animals-cc0](https://github.com/Vuena/free-low-poly-animals-cc0),
+лицензия **CC0 1.0**. Файл: `animal_cat.glb`. Модель уже в метрах (~0.6 м) → масштаб 1.0.
+Генератор: Khronos glTF Blender I/O (уже совместима с Bevy). Поведение в `src/wildlife/cats.rs`.
+
 ## Жители
 
 Модели собраны скриптом `tools/blender/people_generate.py` в расширении Blender

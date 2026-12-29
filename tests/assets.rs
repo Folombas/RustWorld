@@ -47,6 +47,9 @@ fn models_and_shaders_exist() {
         "models/hero.glb",
         "models/pigeon.glb",
         "models/duck.glb",
+        "models/rat.glb",
+        "models/dog.glb",
+        "models/cat.glb",
         "models/cars/classic.glb",
         "models/cars/modern.glb",
         "models/cars/wedge.glb",
@@ -60,7 +63,14 @@ fn models_and_shaders_exist() {
 
 #[test]
 fn glb_models_have_valid_magic() {
-    for rel in ["models/hero.glb", "models/pigeon.glb", "models/duck.glb"] {
+    for rel in [
+        "models/hero.glb",
+        "models/pigeon.glb",
+        "models/duck.glb",
+        "models/rat.glb",
+        "models/dog.glb",
+        "models/cat.glb",
+    ] {
         let path = require_file(rel);
         let bytes = std::fs::read(&path).expect("read failed");
         assert!(bytes.len() >= 12, "{rel}: truncated GLB header");
