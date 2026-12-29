@@ -6,6 +6,50 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 
 ---
 
+## 2026-12-29 — Сессия Mistral Vibe: NON-STOP режим (Задачи A–E)
+
+Режим: автономная работа без остановок, автопуш после зелёных проверок.
+
+### Задача A — Emissive GLB-фонарей ✅ (`f0acc1d`)
+- Дочерний emissive glow sphere (radius 0.15м) с shared material `lamp_glow`
+- Emissive автоматически управляется day/night логикой (update_environment)
+- Без клонирования материалов, без перкадровых аллокаций
+- GLB фонари теперь имеют и реальный свет (PointLight) и emissive glow
+
+### Задача B — Suno placeholder треки ✅ (`9bb8592`)
+- 4 эмбиент-лупа (20 сек, моно, 22050 Hz, OGG Vorbis) сгенерированы локально
+  (Python синусоидальные аккорды + ffmpeg конвертация)
+- morning/day/evening/night — разные аккордовые прогрессии под настроение фазы
+- License: CC0 1.0 (собственная генерация)
+- MusicPlayer реально загружает и кроссфейдет треки (fallback warn! не срабатывает)
+- Asset-тест `audio_tracks_exist` (OGG magic)
+- docs/AUDIO_AND_DAYNIGHT.md: инструкция замены на реальные Suno-треки
+
+### Задача C — Phase F (частично) ✅ (`97406cd`, `116acd7`)
+- bench.sh расширен: 8 сцен (day/night plaza, waterfront, industry, slums, center),
+  8 сэмплов, 20с runtime
+- Perf-guard тест: total animal count <= 64 budget
+- **Важно**: FPS бенчмаркинг в sandbox использует software rendering (нет GPU) —
+  замеры не репрезентативны. Финальные «До/После» — на целевом железе с GTX 1060.
+- Object pooling: проверено — животные спавнятся один раз (run_if), дым — single
+  rebuilt mesh, нет перкадрового spawn/despawn churn
+
+### Задача D — Дополнительные GLB модели (отложено)
+- highway double-arm lamp: 404 (неверный URL на tevy.dev)
+- summerengine Modern LED: не найден прямой CC0 download
+- Решение: отложить, зафиксировать в DEVLOG. Основные 2 модели (city lamp +
+  park lantern) уже интегрированы.
+
+### Задача E — Phase G (в процессе)
+- PERFORMANCE_REPORT.md, GAMEPLAY_VISION.md, README инструкция — в работе.
+
+### Текущая база
+- **76 тестов зелёных** (67 unit + 6 asset + 3 shader)
+- clippy/fmt/check.sh — чистые (включая Blood)
+- Все коммиты запушены в origin/main
+
+---
+
 ## 2026-12-29 — Сессия Mistral Vibe: Фаза C (утки) + Фаза E (крысы, собаки, кошки)
 
 ### Push статуса
