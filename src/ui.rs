@@ -183,6 +183,33 @@ fn setup_hud(mut commands: Commands, assets: Res<AssetServer>) {
         TextShadow::default(),
         FpsText,
     ));
+
+    // ---- Bottom-center: interaction hint «Press E» ------------------------------
+    // Hidden by default; shown by gameplay::update_interaction_hud when a
+    // nearby Interactable is in range. Static text — no per-frame allocations.
+    commands.spawn((
+        Name::new("InteractionHint"),
+        HudRoot,
+        Visibility::Hidden,
+        crate::gameplay::InteractionHintText,
+        Node {
+            position_type: PositionType::Absolute,
+            bottom: px(120.0),
+            left: px(50.0),
+            right: px(50.0),
+            justify_content: JustifyContent::Center,
+            ..default()
+        },
+        BackgroundColor(PANEL_BG),
+        Text::new("Press E"),
+        TextFont {
+            font: font_bold.clone().into(),
+            font_size: FontSize::Px(24.0),
+            ..default()
+        },
+        TextColor(TEXT_ACCENT),
+        TextShadow::default(),
+    ));
 }
 
 /// Show the HUD only in `GameState::Playing` and when not hidden by the user.

@@ -19,6 +19,7 @@ mod city;
 mod config;
 mod dev;
 mod env;
+mod gameplay;
 mod island;
 mod menu;
 mod plan;
@@ -36,6 +37,7 @@ use audio::AudioPlugin;
 use city::CityPlugin;
 use config::{SetupSet, WINDOW_HEIGHT, WINDOW_TITLE, WINDOW_WIDTH};
 use dev::DevPlugin;
+use gameplay::GameplayPlugin;
 use island::IslandPlugin;
 use menu::MenuPlugin;
 use player::PlayerPlugin;
@@ -77,6 +79,7 @@ fn main() {
     .add_plugins((
         env::EnvPlugin,
         AudioPlugin,
+        GameplayPlugin,
         // The island creates the CityRoot parent, terrain, water, vegetation and industry;
         // it must be built before WorldPlugin/CityPlugin spawn the city's children.
         IslandPlugin,
