@@ -323,3 +323,32 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod preprocessing_tests {
+    #[test]
+    fn test_preprocessing_script_exists() {
+        // Perf-guard: the texture preprocessing script should exist
+        // for regenerating processed texture files.
+        let script_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("scripts")
+            .join("preprocess_textures.py");
+        assert!(
+            script_path.exists(),
+            "preprocess_textures.py missing: {}",
+            script_path.display()
+        );
+    }
+
+    #[test]
+    fn test_processed_dir_gitignored() {
+        // Perf-guard: processed textures should be gitignored
+        // (they are generated locally, not committed).
+        let gitignore_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".gitignore");
+        let content = std::fs::read_to_string(&gitignore_path).expect("read .gitignore");
+        assert!(
+            content.contains("textures_processed"),
+            ".gitignore should ignore assets/textures_processed/"
+        );
+    }
+}
