@@ -2,8 +2,9 @@
 //! three warehouses, a factory with a tall chimney, a coal power station with three
 //! chimneys, rows of garages, containers, a fence, sodium lamps and procedural trucks.
 //!
-//! Black smoke from the four tall chimneys is a single dynamically rebuilt mesh of
+//! Black smoke from the four tall chimneys is a single pre-allocated mesh of
 //! camera-facing quads with a soft procedural puff texture and per-vertex alpha.
+//! Vertex data is updated in-place at 15 Hz (no per-frame allocations).
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -12,6 +13,7 @@ use bevy::camera::visibility::NoFrustumCulling;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::prelude::*;
+use bevy::render::mesh::VertexAttributeValues;
 use bevy::render::render_resource::{Extent3d, PrimitiveTopology, TextureDimension, TextureFormat};
 
 use crate::city::materials::CityMaterials;
@@ -1173,6 +1175,13 @@ struct SmokeMesh;
 
 const PUFFS_PER_CHIMNEY: usize = 30;
 const SMOKE_LIFE: f32 = 8.0;
+// Total puffs across all chimneys (4 chimneys × 30 puffs).
+const TOTAL_PUFFS: usize = 4 * PUFFS_PER_CHIMNEY;
+// Each puff is a quad: 4 vertices, 6 indices.
+const VERTS_PER_PUFF: usize = 4;
+const INDICES_PER_PUFF: usize = 6;
+const TOTAL_VERTS: usize = TOTAL_PUFFS * VERTS_PER_PUFF;
+const TOTAL_INDICES: usize = TOTAL_PUFFS * INDICES_PER_PUFF;
 
 fn spawn_smoke_mesh(
     mut commands: Commands,
@@ -1194,13 +1203,35 @@ fn spawn_smoke_mesh(
         perceptual_roughness: 1.0,
         ..default()
     });
+
+    // Pre-allocate the mesh with fixed-size buffers for all puffs.
+    // Vertices start degenerate (all at origin) so unused puffs are invisible.
+    let positions = vec![[0.0f32; 3]; TOTAL_VERTS];
+    let colors = vec![[0.0f32; 4]; TOTAL_VERTS];
+    let uvs = vec![[0.0f32; 2]; TOTAL_VERTS];
+    let mut indices: Vec<u32> = Vec::with_capacity(TOTAL_INDICES);
+    for puff in 0..TOTAL_PUFFS {
+        let base = (puff * VERTS_PER_PUFF) as u32;
+        // Two triangles per quad: (0,1,2) and (0,2,3)
+        indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+    }
+    // Normals don't matter (unlit material), but the attribute is required.
+    let normals = vec![[0.0f32, 1.0, 0.0]; TOTAL_VERTS];
+
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+    mesh.insert_indices(bevy::mesh::Indices::U32(indices));
+
     commands.spawn((
         Name::new("ChimneySmoke"),
         SmokeMesh,
-        Mesh3d(meshes.add(Mesh::new(
-            PrimitiveTopology::TriangleList,
-            RenderAssetUsages::default(),
-        ))),
+        Mesh3d(meshes.add(mesh)),
         MeshMaterial3d(mat),
         NotShadowCaster,
         NotShadowReceiver,
@@ -1246,6 +1277,9 @@ fn smoke_texture() -> Image {
     image
 }
 
+// Scratch data for one smoke puff: 4 corner positions + color.
+type PuffData = ([f32; 3], [f32; 3], [f32; 3], [f32; 3], [f32; 4]);
+
 fn update_smoke(
     time: Res<Time>,
     emitters: Res<SmokeEmitters>,
@@ -1253,10 +1287,11 @@ fn update_smoke(
     smoke_q: Query<&Mesh3d, With<SmokeMesh>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut accum: Local<f32>,
+    mut puff_data: Local<Vec<PuffData>>,
 ) {
-    // The smoke is a small billboard mesh rebuilt from scratch; 15 Hz updates
-    // are visually indistinguishable and quarter the per-frame mesh churn
-    // compared to 60 Hz (halves the 30 Hz baseline).
+    // The smoke mesh is pre-allocated at startup; we update vertex data in-place
+    // at 15 Hz. This avoids all per-update allocations (no MeshBuilder, no new
+    // vectors, no mesh replacement). Unused puffs are set to degenerate quads.
     *accum += time.delta_secs();
     if *accum < 1.0 / 15.0 {
         return;
@@ -1268,11 +1303,17 @@ fn update_smoke(
     let Ok(smoke) = smoke_q.single() else {
         return;
     };
+    let Some(mut mesh) = meshes.get_mut(smoke.id()) else {
+        return;
+    };
     let rot = cam.rotation();
     let right = rot * Vec3::X;
     let up = rot * Vec3::Y;
     let now = time.elapsed_secs();
-    let mut b = MeshBuilder::new();
+
+    // Compute all puff data into reusable scratch buffer (Local, allocated once).
+    // Then write to each mesh attribute separately to avoid multiple mutable borrows.
+    puff_data.clear();
 
     for (ci, ch) in emitters.chimneys.iter().enumerate() {
         for k in 0..PUFFS_PER_CHIMNEY {
@@ -1283,9 +1324,13 @@ fn update_smoke(
             let age = t * SMOKE_LIFE;
             let start = smoothstep(0.0, 0.045, t);
             let fade = start * (1.0 - t).powf(1.55) * 0.92;
+
             if fade <= 0.001 {
+                // Degenerate quad marker.
+                puff_data.push(([0.0, -1000.0, 0.0], [0.0; 3], [0.0; 3], [0.0; 3], [0.0; 4]));
                 continue;
             }
+
             // Rise, bend with the wind and spread out.
             let wind = Vec3::new(2.1, 0.0, 0.75);
             let wobble = Vec3::new(
@@ -1301,27 +1346,55 @@ fn update_smoke(
             let uy = (up * spin.cos() - right * spin.sin()) * size;
             // Dark, harmful smoke: nearly black at the stack, a bit lighter as it thins.
             let g = 0.028 + 0.07 * t;
-            let color = Color::linear_rgba(g, g, g * 1.06, fade);
+            let color = [g, g, g * 1.06, fade];
+
             let a = pos - rx - uy;
-            let bq = pos + rx - uy;
+            let b = pos + rx - uy;
             let c = pos + rx + uy;
             let d = pos - rx + uy;
-            b.add_quad_uv(
-                a,
-                bq,
-                c,
-                d,
+            puff_data.push((
+                [a.x, a.y, a.z],
+                [b.x, b.y, b.z],
+                [c.x, c.y, c.z],
+                [d.x, d.y, d.z],
                 color,
-                [
-                    Vec2::new(0.0, 1.0),
-                    Vec2::new(1.0, 1.0),
-                    Vec2::new(1.0, 0.0),
-                    Vec2::new(0.0, 0.0),
-                ],
-            );
+            ));
         }
     }
-    let _ = meshes.insert(smoke.id(), b.build());
+
+    // Write positions.
+    if let Some(VertexAttributeValues::Float32x3(positions)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
+    {
+        for (puff_idx, (a, b, c, d, _)) in puff_data.iter().enumerate() {
+            let base = puff_idx * VERTS_PER_PUFF;
+            positions[base] = *a;
+            positions[base + 1] = *b;
+            positions[base + 2] = *c;
+            positions[base + 3] = *d;
+        }
+    }
+
+    // Write colors.
+    if let Some(VertexAttributeValues::Float32x4(colors)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR)
+    {
+        for (puff_idx, (_, _, _, _, color)) in puff_data.iter().enumerate() {
+            let base = puff_idx * VERTS_PER_PUFF;
+            for v in 0..VERTS_PER_PUFF {
+                colors[base + v] = *color;
+            }
+        }
+    }
+
+    // Write UVs (constant per corner).
+    if let Some(VertexAttributeValues::Float32x2(uvs)) = mesh.attribute_mut(Mesh::ATTRIBUTE_UV_0) {
+        let corner_uvs = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+        for puff_idx in 0..puff_data.len() {
+            let base = puff_idx * VERTS_PER_PUFF;
+            uvs[base..base + VERTS_PER_PUFF].copy_from_slice(&corner_uvs);
+        }
+    }
 }
 
 #[inline]
