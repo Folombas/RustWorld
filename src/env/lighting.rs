@@ -415,6 +415,7 @@ pub fn update_street_light_budget(
     camera_q: Query<&Transform, (With<Camera3d>, Without<LampLight>)>,
     mut lamp_q: Query<(Entity, &Transform, &LampLight, &mut Visibility), With<PointLight>>,
     mut cache: Local<Option<LightSortCache>>,
+    mut daytime_hidden: Local<bool>,
 ) {
     let Ok(cam_tf) = camera_q.single() else {
         return;
@@ -427,15 +428,19 @@ pub fn update_street_light_budget(
     let lamps_on = lamp > 0.02;
 
     if !lamps_on {
-        // Daytime: hide all lamp lights (self-contained, so this system
-        // works correctly even without update_environment running).
-        for (_entity, _tf, _lamp, mut vis) in lamp_q.iter_mut() {
-            if *vis != Visibility::Hidden {
-                *vis = Visibility::Hidden;
+        // Daytime: hide all lamp lights. Only iterate once — after that,
+        // all lights are already hidden, so skip the per-frame loop.
+        if !*daytime_hidden {
+            for (_entity, _tf, _lamp, mut vis) in lamp_q.iter_mut() {
+                if *vis != Visibility::Hidden {
+                    *vis = Visibility::Hidden;
+                }
             }
+            *daytime_hidden = true;
         }
         return;
     }
+    *daytime_hidden = false;
 
     // Collect and sort lamp lights by distance to camera, with caching:
     // if the camera hasn't moved more than 2m, reuse the cached sort order.
