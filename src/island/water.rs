@@ -409,10 +409,10 @@ pub fn update_water_mesh(
         return;
     }
     // The simulation runs at 30 Hz; rewriting all ~66k surface vertices is
-    // expensive, so push mesh updates at 15 Hz. `changed` stays set so the
+    // expensive, so push mesh updates at 10 Hz. `changed` stays set so the
     // next frame retries until the accumulator allows a write.
     *accum += time.delta_secs();
-    if *accum < 1.0 / 15.0 {
+    if *accum < 1.0 / 10.0 {
         return;
     }
     *accum = 0.0;
