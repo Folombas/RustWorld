@@ -59,4 +59,8 @@ run_view slums           --time 13 --cam 173,55,290  --look 173,8,200
 run_view plaza-night     --time 22 --cam 190,30,40   --look 190,0,12
 run_view waterfront-night --time 22 --cam 175,8,-40  --look 167.56,0.5,-48.86
 
+# --- Quality comparison (for FPS/quality tradeoff analysis) ---
+run_view plaza-lowqual   --time 13 --cam 190,30,40   --look 190,0,12 --low-quality
+run_view plaza-noanimals --time 13 --cam 190,30,40   --look 190,0,12 --no-animals --no-cars
+
 echo "== Benchmark complete =="
