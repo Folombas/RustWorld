@@ -13,6 +13,7 @@
 //!   * `ui`      — in-game HUD
 //!   * `dev`     — CLI flags for screenshots, benchmarking, time control
 
+mod audio;
 mod camera;
 mod city;
 mod config;
@@ -31,6 +32,7 @@ mod world;
 use bevy::prelude::*;
 use bevy::window::WindowResolution;
 
+use audio::AudioPlugin;
 use city::CityPlugin;
 use config::{SetupSet, WINDOW_HEIGHT, WINDOW_TITLE, WINDOW_WIDTH};
 use dev::DevPlugin;
@@ -74,6 +76,7 @@ fn main() {
     )
     .add_plugins((
         env::EnvPlugin,
+        AudioPlugin,
         // The island creates the CityRoot parent, terrain, water, vegetation and industry;
         // it must be built before WorldPlugin/CityPlugin spawn the city's children.
         IslandPlugin,

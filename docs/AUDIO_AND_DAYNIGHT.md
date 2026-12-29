@@ -1,7 +1,7 @@
 # Аудио и цикл суток — RustWorld
 
-Документация задела под музыкальное сопровождение и 24-минутный цикл суток.
-Статус: **архитектурный задел** (код и тесты есть, аудиофайлы пока не подключены).
+Документация музыкальной системы и 24-минутного цикла суток.
+Статус: **реализовано** (код кроссфейда есть, аудиофайлы пока не подключены — fallback: тишина).
 
 ## 24-минутный цикл суток
 
@@ -39,34 +39,36 @@
 - `TimeOfDayPhase::music_asset_path()` — путь к будущему треку
 - `HOURS_PER_SECOND_24MIN` — в `src/config.rs`
 
-## Музыка Suno — план
+## Музыкальная система (реализована)
 
-### Концепция
+### Компоненты
 
-4 уникальных трека, сгенерированных через [Suno AI](https://suno.ai),
-по одному на каждую фазу суток. Плавный кроссфейд при смене фазы.
+- **`MusicConfig`** (resource) — `enabled`, `crossfade_secs` (2.0), `volume` (0.5)
+- **`MusicPlayer`** (resource) — текущая фаза, текущий/следующий трек, прогресс кроссфейда
+- **Плагин `AudioPlugin`** — в `src/audio.rs`, зарегистрирован в `main.rs`
+- **Система `update_music`** — отслеживает смену `TimeOfDayPhase` и управляет кроссфейдом
 
-| Фаза | Ожидаемое настроение | Примерный промпт для Suno |
-|---|---|---|
-| `morning` | Спокойное пробуждение, птицы, мягкие аккорды | "gentle acoustic morning, birds chirping, soft piano, peaceful" |
-| `day` | Живой городской фон, лёгкий ритм | "upbeat city ambience, light percussion, daytime" |
-| `evening` | Тёплый закат, меланхолия | "warm sunset, mellow guitar, contemplative evening" |
-| `night` | Тихая ночь, атмосферный эмбиент | "dark ambient night, soft pads, quiet city at night" |
+### Как работает кроссфейд
 
-### План интеграции (future work)
+1. При смене фазы (например, `Day` → `Evening`):
+   - Спавнится новый `AudioPlayer` с треком новой фазы, громкость 0
+   - Старый трек продолжает играть
+2. В течение `crossfade_secs` (2 секунды):
+   - Громкость нового трека: `lerp(0 → volume)`
+   - Громкость старого трека: `lerp(volume → 0)`
+3. По завершении:
+   - Старый трек `despawn`
+   - Новый трек становится текущим
 
-1. **Генерация треков**: создать 4 трека через Suno AI (2-4 минуты каждый, loopable).
-2. **Конвертация**: преобразовать в `.ogg` (Vorbis) для компактности.
-3. **Размещение**: `assets/audio/suno/{morning,day,evening,night}.ogg`.
-4. **Код подключения**:
-   - Добавить `bevy_audio` feature (проверить, есть ли в `DefaultPlugins`).
-   - Создать `MusicConfig` resource с handle'ами 4 треков.
-   - Система: при смене `TimeOfDayPhase` — кроссфейд между треками
-     (плавное затухание старого + нарастание нового, ~2-3 секунды).
-   - **Fallback**: если файлы не exist — тишина (не падать, не логировать ошибку каждй кадр).
-5. **Настройки**: громкость музыки, возможность отключить (M key?).
+### Graceful fallback
 
-### Пути к будущим ассетам
+Если аудиофайлы отсутствуют (`assets/audio/suno/*.ogg` не exist):
+- `warn!` выводится **один раз**
+- Музыка молчит (тишина)
+- Игра не падает, старт не блокируется
+- При добавлении файлов позже — музыка автоматически заработает
+
+### Пути к трекам
 
 ```
 assets/audio/suno/
@@ -76,14 +78,26 @@ assets/audio/suno/
 └── night.ogg
 ```
 
-Эти пути уже захардкожены в `TimeOfDayPhase::music_asset_path()`.
+### Тесты
 
-## Тесты
+7 unit-тестов в `src/audio.rs`:
+- `test_music_config_defaults` — значения по умолчанию
+- `test_crossfade_volumes_start/mid/end/clamped` — логика кроссфейда
+- `test_music_player_default` — состояние по умолчанию
+- `test_track_paths` — пути к трекам
 
-Тесты для `TimeOfDayPhase` в `src/env/lighting.rs`:
-- `time_of_day_phase_boundaries` — граничные значения часов
-- `time_of_day_phase_handles_wraparound` — часы вне [0, 24)
-- `time_of_day_phase_no_nan_inf` — NaN/Inf не падают
-- `day_cycle_phase_method` — метод `DayCycle::phase()`
-- `music_asset_paths_are_defined` — пути к трекам
-- `hours_per_second_24min_is_correct` — математика 24-min cycle
+## План генерации Suno-треков (future work)
+
+1. **Генерация**: 4 трека через [Suno AI](https://suno.ai) (2-4 минуты, loopable)
+2. **Конвертация**: `.ogg` (Vorbis)
+3. **Размещение**: `assets/audio/suno/{morning,day,evening,night}.ogg`
+4. **Проверка**: перезапустить игру — музыка заработает автоматически
+
+Примерные промпты для Suno:
+
+| Фаза | Промпт |
+|---|---|
+| `morning` | "gentle acoustic morning, birds chirping, soft piano, peaceful" |
+| `day` | "upbeat city ambience, light percussion, daytime" |
+| `evening` | "warm sunset, mellow guitar, contemplative evening" |
+| `night` | "dark ambient night, soft pads, quiet city at night" |
