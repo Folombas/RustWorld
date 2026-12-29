@@ -11,6 +11,7 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 ### Push статуса
 - Запушены коммиты Фазы C (утки): `5924a65`, `5353249`, `204963c`, `5fb24fd`, `6c0c511`
 - Запушены коммиты Фазы E: `0c3316b`, `8055e19`, `ffa2d2c`, `03f6244`, `ac21548`
+- Запушены коммиты Шага 1–2: `76d11a8` (DEVLOG+Blood), `dbad294` (24-min cycle+Suno)
 - Рабочее дерево чистое, `origin/main` синхронизирован.
 
 ### Фаза C, Шаг 2 — Утки на пруду Усадьбы Мэра
@@ -90,16 +91,37 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 
 *Замечание:* debug FPS на shared-машине шумный. Release-цель: 60+.
 
+### Шаг 1 — DEVLOG.md + Blood-контракты
+
+- Создан `DEVLOG.md` (этот файл) — хронологический журнал сессий.
+- Расширен Blood asset-contract checker (`tools/blood/src/main.blood`):
+  добавлены `pigeon.glb`, `duck.glb`, `rat.glb`, `dog.glb`, `cat.glb`
+  (exist, non-empty, glTF magic).
+- Обновлён `docs/TOOLING.md` — таблица всех проверяемых моделей фауны.
+- Коммит: `76d11a8`.
+
+### Шаг 2 — Задел под 24-минутный цикл суток и Suno-музыку
+
+- `TimeOfDayPhase` enum в `src/env/lighting.rs`: Night (0-6), Morning (6-12),
+  Day (12-18), Evening (18-24) — фиксированные 6 часов (решение пользователя).
+- `DayCycle::phase()` + логирование смены фазы в `update_environment`.
+- `HOURS_PER_SECOND_24MIN = 1/60` в `src/config.rs` (24 мин реальные = 24 игровых часа).
+- `TimeOfDayPhase::music_asset_path()` — пути к будущим трекам Suno.
+- `docs/AUDIO_AND_DAYNIGHT.md` — полный план: 4 трека Suno, кроссфейд,
+  fallback (тишина), пути `assets/audio/suno/*.ogg`.
+- 6 новых тестов: границы фаз, wraparound, NaN/Inf, phase method, music paths, cycle math.
+- Коммит: `dbad294`.
+
 ### Отложенное / следующая сессия
 
-1. **DEVLOG.md + Blood-контракты** для новых ассетов фауны (этот шаг).
-2. **Задел**: 24-минутный цикл суток + Suno-музыка (4 фазы: morning/day/evening/night,
-   кроссфейд-план, пути к трекам `assets/audio/suno/*.ogg`).
-3. **Уличное освещение**: CC0-модели фонарей (Poly Haven street_lamp_01, Khronos Lantern),
-   автоматическое включение вечером/ночью (emissive + ограниченные PointLight).
-4. **Фаза F**: глобальная оптимизация (LOD/VisibilityRange, инстансинг, пулы сущностей,
+1. **Уличное освещение (Шаг 3)**: CC0-модели фонарей (Poly Haven street_lamp_01,
+   Khronos Lantern), расстановка в городе, автоматическое включение вечером/ночью
+   (emissive + ограниченные PointLight, perf-guard).
+2. **Фаза F**: глобальная оптимизация (LOD/VisibilityRange, инстансинг, пулы сущностей,
    лимиты активных анимаций и источников света) — замерить FPS «До/После».
-5. **Фаза G**: финальные тесты, документация, отчёт с таблицей FPS «До/После».
+3. **Фаза G**: финальные тесты, документация, отчёт с таблицей FPS «До/После».
+4. **Suno-музыка**: сгенерировать 4 трека (morning/day/evening/night), подключить
+   кроссфейд по `TimeOfDayPhase` (задел уже есть в коде и docs/AUDIO_AND_DAYNIGHT.md).
 
 ### Правила для всех моделей (напоминание)
 
