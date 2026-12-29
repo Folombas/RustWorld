@@ -127,6 +127,7 @@ cargo run -- --help            # список CLI-флагов
 --hide-hud             старт с скрытым HUD
 --auto-orbit           включить автоматический облёт
 --render-scale <0.25..2.0>  масштаб внутренней отрисовки (ниже = больше FPS, хуже качество)
+--stats                вывести entity/mesh/material counts при выходе
 ```
 
 Примеры:
