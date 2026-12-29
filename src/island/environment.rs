@@ -2,6 +2,7 @@
 //! the donor terrain with `assets/models/trees.glb` and the Poly Haven foliage textures.
 
 use bevy::{
+    camera::visibility::VisibilityRange,
     gltf::{Gltf, GltfMesh},
     prelude::*,
 };
@@ -499,6 +500,15 @@ fn spawn_vegetation(
                 MeshMaterial3d(material_handles[mat_idx].clone()),
                 Transform::IDENTITY,
                 Visibility::default(),
+                // Distance culling: hide chunks beyond 450m from camera.
+                // The island is 1024m across; typical gameplay stays within
+                // the city center, so far chunks are culled automatically.
+                // Fade out smoothly from 450m to 500m.
+                VisibilityRange {
+                    start_margin: 0.0..0.0,
+                    end_margin: 450.0..500.0,
+                    use_aabb: true,
+                },
             ));
             spawned_meshes += 1;
         }
