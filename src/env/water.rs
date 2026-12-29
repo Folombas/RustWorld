@@ -13,7 +13,16 @@ pub fn animate_water(
     time: Res<Time>,
     mut std_mats: ResMut<Assets<StandardMaterial>>,
     mats: Res<CityMaterials>,
+    mut last_update: Local<f32>,
 ) {
+    // Throttle material UV updates to 15 Hz — the visual difference is
+    // imperceptible, and it saves per-frame material uploads.
+    *last_update += time.delta_secs();
+    if *last_update < 1.0 / 15.0 {
+        return;
+    }
+    *last_update = 0.0;
+
     let t = time.elapsed_secs();
 
     // River: slide the tiling normal map so the surface appears to flow.
