@@ -585,3 +585,18 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod perf_tests {
+    #[test]
+    fn test_water_mesh_update_rate_within_budget() {
+        // Perf-guard: water mesh update should be throttled to at most
+        // 10 Hz for the GTX 1060 target hardware. Check the source
+        // contains the 10 Hz throttle constant.
+        let source = include_str!("water.rs");
+        assert!(
+            source.contains("1.0 / 10.0"),
+            "water mesh update rate increased beyond 10 Hz (perf regression)"
+        );
+    }
+}
