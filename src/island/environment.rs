@@ -505,3 +505,59 @@ fn spawn_vegetation(
     }
     info!("vegetation: {count} instances batched into {spawned_meshes} chunk meshes");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_tree_chunk_size_reasonable() {
+        // Island is 1024x1024m (HALF=512). Chunk size should give
+        // a manageable number of chunks for draw call batching.
+        let chunks_per_axis = (HALF * 2.0 / TREE_CHUNK_SIZE).ceil() as i32;
+        let total_chunks = chunks_per_axis * chunks_per_axis;
+        assert!(
+            (16..=100).contains(&total_chunks),
+            "tree chunk count {total_chunks} outside reasonable range 16..=100"
+        );
+    }
+
+    #[test]
+    fn test_geometry_accum_append_preserves_count() {
+        let mut accum = GeometryAccum::default();
+        let geom = TreeGeometry {
+            positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+            normals: vec![[0.0, 1.0, 0.0]; 3],
+            uvs: vec![[0.0, 0.0]; 3],
+            indices: vec![0, 1, 2],
+        };
+        let mat = Mat4::from_translation(Vec3::new(5.0, 0.0, 0.0));
+        accum.append_transformed(&geom, mat);
+        assert_eq!(accum.positions.len(), 3);
+        assert_eq!(accum.indices.len(), 3);
+        assert!(!accum.is_empty());
+    }
+
+    #[test]
+    fn test_extract_geometry_from_simple_mesh() {
+        use bevy::asset::RenderAssetUsages;
+        use bevy::mesh::Indices;
+        use bevy::render::render_resource::PrimitiveTopology;
+
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        );
+        mesh.insert_attribute(
+            Mesh::ATTRIBUTE_POSITION,
+            vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        );
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 3]);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; 3]);
+        mesh.insert_indices(Indices::U32(vec![0, 1, 2]));
+
+        let geom = extract_geometry(&mesh).expect("geometry extraction should succeed");
+        assert_eq!(geom.positions.len(), 3);
+        assert_eq!(geom.indices.len(), 3);
+    }
+}

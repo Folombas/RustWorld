@@ -2148,3 +2148,40 @@ fn build_mall(m: &mut BuildingMeshes, spec: &BuildingSpec, rng: &mut Rng) {
         );
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_building_chunk_size_reasonable() {
+        // Chunk size should divide the city area into a manageable number
+        // of chunks for draw call batching (target: 10-30 chunks).
+        const CITY_SPAN: f32 = 516.0; // CITY_X1 - CITY_X0
+        let chunks_per_axis = (CITY_SPAN / BUILDING_CHUNK_SIZE).ceil() as i32;
+        let total_chunks = chunks_per_axis * chunks_per_axis;
+        assert!(
+            (9..=64).contains(&total_chunks),
+            "building chunk count {total_chunks} outside reasonable range 9..=64"
+        );
+    }
+
+    #[test]
+    fn test_merge_transformed_preserves_geometry() {
+        let mut a = BuildingMeshes::new();
+        a.matte.add_box(Vec3::ZERO, Vec3::ONE, Color::WHITE);
+        let vertex_count_before = a.matte.vertex_count();
+
+        let mut b = BuildingMeshes::new();
+        b.matte.add_box(Vec3::ZERO, Vec3::ONE, Color::WHITE);
+
+        let mat = Mat4::from_translation(Vec3::new(10.0, 0.0, 0.0));
+        a.merge_transformed(&b, mat);
+
+        assert_eq!(
+            a.matte.vertex_count(),
+            vertex_count_before + b.matte.vertex_count(),
+            "merge should add all vertices from source"
+        );
+    }
+}
