@@ -10,14 +10,19 @@
 //! - city_street_lamp: центральная площадь, деловой центр
 //! - park_lantern: набережная у Усадьбы Мэра, парки
 //!
-//! Каждый GLB фонарь имеет дочерний PointLight с LampLight component —
-//! он автоматически интегрируется в существующий StreetLightConfig budget
-//! (update_street_light_budget) и day/night логику (update_environment).
+//! Каждый GLB фонарь имеет:
+//! - Дочерний PointLight с LampLight component — интегрирован в StreetLightConfig
+//!   бюджет и day/night интенсивность (update_environment).
+//! - Дочерний emissive mesh (sphere) с материалом `lamp_glow` — его emissive
+//!   автоматически управляется day/night логикой (update_environment),
+//!   так как использует тот же shared material, что и процедурные фонари.
+//!
 //! Процедурные фонари (add_lamp в props.rs) остаются в остальных зонах.
 
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
 
+use crate::city::materials::CityMaterials;
 use crate::city::props::LampLight;
 use crate::config::SetupSet;
 use crate::island::{CITY_SCALE, CITY_X, CITY_Z};
@@ -30,6 +35,9 @@ const PARK_LANTERN_SCALE: f32 = 0.15;
 /// Высота PointLight над землёй для каждого типа фонаря (в мировых метрах).
 const CITY_LAMP_LIGHT_HEIGHT: f32 = 5.0;
 const PARK_LANTERN_LIGHT_HEIGHT: f32 = 3.5;
+
+/// Радиус emissive sphere (м) — маленькое свечение на высоте лампы.
+const GLOW_SPHERE_RADIUS: f32 = 0.15;
 
 /// Позиции GLB фонарей в плановых координатах (центральная площадь).
 /// Площадь: план (0, -100) → мир (190, 12).
@@ -110,8 +118,13 @@ struct GlbLampParams {
     light_intensity: f32,
 }
 
-/// Спавнит GLB фонарь с дочерним PointLight (интегрирован в light budget).
-fn spawn_glb_lamp(commands: &mut Commands, params: GlbLampParams) -> Entity {
+/// Спавнит GLB фонарь с дочерним PointLight и emissive glow sphere.
+fn spawn_glb_lamp(
+    commands: &mut Commands,
+    params: GlbLampParams,
+    meshes: &mut ResMut<Assets<Mesh>>,
+    mats: &CityMaterials,
+) -> Entity {
     let GlbLampParams {
         scene,
         name,
@@ -156,6 +169,18 @@ fn spawn_glb_lamp(commands: &mut Commands, params: GlbLampParams) -> Entity {
         Visibility::Hidden, // начально скрыт (день); update_environment включит ночью
     ));
 
+    // Дочерний emissive glow sphere с material lamp_glow.
+    // Его emissive автоматически управляется day/night логикой,
+    // так как использует тот же shared material (lamp_glow),
+    // что и процедурные фонари (update_environment меняет его emissive).
+    let glow_mesh = meshes.add(Sphere::new(GLOW_SPHERE_RADIUS));
+    commands.spawn((
+        Name::new(format!("{}_Glow", name)),
+        Mesh3d(glow_mesh),
+        MeshMaterial3d(mats.lamp_glow.clone()),
+        Transform::from_translation(Vec3::new(pos.x, light_height, pos.z)),
+    ));
+
     root
 }
 
@@ -164,6 +189,8 @@ fn spawn_glb_lamps_when_ready(
     assets: Res<GlbLampAssets>,
     asset_server: Res<AssetServer>,
     gltfs: Res<Assets<Gltf>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mats: Res<CityMaterials>,
 ) {
     if !asset_server.is_loaded_with_dependencies(&assets.city_lamp)
         || !asset_server.is_loaded_with_dependencies(&assets.park_lantern)
@@ -212,6 +239,8 @@ fn spawn_glb_lamps_when_ready(
                 light_color: city_light_color,
                 light_intensity: 80.0,
             },
+            &mut meshes,
+            &mats,
         );
     }
 
@@ -234,11 +263,13 @@ fn spawn_glb_lamps_when_ready(
                 light_color: park_light_color,
                 light_intensity: 60.0,
             },
+            &mut meshes,
+            &mats,
         );
     }
 
     commands.insert_resource(GlbLampsSpawned);
-    info!("glb_lamps: spawned 4 city lamps + 4 park lanterns (with PointLight)");
+    info!("glb_lamps: spawned 4 city lamps + 4 park lanterns (with PointLight + glow)");
 }
 
 #[cfg(test)]
