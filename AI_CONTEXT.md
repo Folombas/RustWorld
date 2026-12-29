@@ -331,47 +331,37 @@ blender --background --python fix_script.py   # import_scene.gltf → export_sce
 
 ## Следующая сессия / Handoff (для других ИИ-моделей)
 
-**Состояние на конец сессии 2026-12-29**: 51 тест зелёный (43 unit + 5 asset + 3 shader),
-clippy/fmt/check.sh чистые (включая Blood). FPS-базлайны (debug): герой 56–60, набережная 83,
-голуби 64, **утки 47** (пруд), **промзона 47** (с крысами). Все коммиты запушены в `origin/main`.
+**Состояние на конец сессии 2026-12-29 (NON-STOP режим)**: **76 тестов зелёных**
+(67 unit + 6 asset + 3 shader), clippy/fmt/check.sh чистые (включая Blood).
+Все коммиты запушены в `origin/main`.
 
-**Завершено в этой сессии (Фаза C, Шаг 2 — утки):**
-- `duck.glb` (Gobkit Free Animal Pack, CC0): rigged, 20 костей, 475 вершин, 4 анимации
-  (idle/walk/attack/dead). Исходник ~467 units → Blender-resave → масштаб 0.001 (утка ~0.47м).
-- `src/wildlife/ducks.rs` (`DucksPlugin`): 8 уток на пруду Усадьбы Мэра, детерминированный
-  спавн (seed=42). FSM `Idle`/`Swim` — только на воде (перила по краю пруда).
-  Анимация `idle` + процедурное покачивание (синусоида Y, ±1.2см).
-- **BUG fix в `player.rs`**: `setup_player_scene` прикреплял AnimationGraph ко ВСЕМ
-  AnimationPlayer (включая уток). Исправлено фильтрацией по потомкам `Player`.
-- Координаты пруда в мире: центр (167.56, 0.238, -48.86), вода radius 2.96м.
-- Коммиты: `5924a65` (ассет), `5353249` (fix player), `204963c` (плагин+тесты), `5fb24fd` (docs).
+**Завершено за последнюю сессию (NON-STOP):**
+- **Задача A**: GLB фонари — emissive glow sphere (shared `lamp_glow` material,
+  day/night синхронизирован) + PointLight в budget. Коммит `f0acc1d`.
+- **Задача B**: 4 placeholder эмбиент-трека (OGG, CC0) в `assets/audio/suno/`,
+  MusicPlayer кроссфейдет их. Коммит `9bb8592`.
+- **Задача C**: bench.sh расширен (8 сцен), perf-guard тест для животных.
+  FPS замеры отложены (sandbox без GPU). Коммиты `97406cd`, `116acd7`.
+- **Задача D**: доп. GLB модели отложены (highway lamp 404).
+- **Задача E**: `docs/PERFORMANCE_REPORT.md`, `docs/GAMEPLAY_VISION.md`,
+  README quickstart для непrogrammista. Коммит `d105656`.
+- Blood-контракты расширены: GLB фонари + audio OGG файлы.
 
-### Сессия Mistral Vibe, 2026-12-29 (Фаза E: крысы, собаки, кошки)
-
-**Новые модули**: `src/wildlife/rats.rs`, `src/wildlife/dogs.rs`, `src/wildlife/cats.rs`.
-
-- **Модели** (все CC0, проверены на вершины/рендер):
-  - `rat.glb` — Gobkit Rat, 646 вершин, 4 анимации, ~5.8 units → scale 0.05 (~0.29м).
-    Blender-resave для Bevy.
-  - `dog.glb` — Gobkit Corgi, 527 вершин, 4 анимации, ~441 units → scale 0.0015 (~0.66м).
-    Blender-resave для Bevy.
-  - `cat.glb` — Vuena animal_cat, 5823 вершины, **12 анимаций** (idle/walk/run/sit/eat/sleep...),
-    уже в метрах (0.6м) → scale 1.0. Генератор Blender, без resave нужен.
-- **Крысы** (`RatsPlugin`): 8 крыс в 4 группах в промзоне (IND coords), seed=43.
-  FSM `Idle`/`Walk`/`Run` — разбегаются от игрока (< 3м) со скоростью 2.5 м/с.
-- **Собаки** (`DogsPlugin`): 3 корги во дворах спального района (мир: центр ~(173, 0, 212)),
-  seed=44. **Нейтральны** к игроку (по решению пользователя) — только Idle/Walk.
-- **Коты** (`CatsPlugin`): 3 кота во дворах спального района, seed=45.
-  FSM `Idle`/`Walk`/`Sit`/`Eat`/`Run` — **отбегают** от игрока (< 3м). Используют 5 из 12 анимаций.
-- **Тесты**: 51 зелёный (+13 новых unit для rats/dogs/cats + asset-тесты для 3 новых моделей).
-- **Коммиты**: `0c3316b` (ассеты), `8055e19` (крысы), `ffa2d2c` (собаки+коты), `03f6244` (тесты+credits).
+**Текущие системы:**
+- Фазы A–E: герой, набережная, пруд, утки, голуби, крысы, собаки, кошки
+- 24-min день/ночь цикл (`TimeOfDayPhase`), `StreetLightConfig` (20 PointLight),
+  `update_animation_lod` (80м), `AudioPlugin` (MusicPlayer кроссфейд),
+  `GlbLampsPlugin` (GLB фонари + свет + emissive), Interaction skeleton
+  (`Interactable` + «Press E» HUD)
 
 **План следующей сессии:**
-1. **DEVLOG.md + Blood-контракты** для новых ассетов фауны.
-2. **Задел**: 24-минутный цикл суток + Suno-музыка (4 фазы, кроссфейд-план).
-3. **Фаза F**: глобальная оптимизация (LOD/VisibilityRange, инстансинг, пулы сущностей,
-   лимиты активных анимаций) — замерить FPS «До/После» с 14 новыми животными.
-4. **Фаза G**: финальные тесты, документация, отчёт с таблицей FPS «До/После».
+1. **FPS замеры на целевом железе**: запустить `scripts/bench.sh` на GTX 1060,
+  заполнить таблицу «До/После» в `docs/PERFORMANCE_REPORT.md` и `DEVLOG.md`.
+2. **Continuous polish**: микро-оптимизации, больше interactive объектов,
+  визуальные улучшения (без просадки FPS).
+3. **Доп. GLB модели фонарей**: найти рабочие CC0 ссылки (highway lamp,
+  Modern LED) через отработанный pipeline.
+4. **Этап 2 GAMEPLAY_VISION**: больше интерактивных объектов, диалоги с NPC.
 
 **Правила для всех моделей**: атомарные коммиты на каждый шаг; после каждого шага
 `cargo check`, `cargo test`, `cargo clippy --all-targets -- -D warnings`,
@@ -380,6 +370,8 @@ clippy/fmt/check.sh чистые (включая Blood). FPS-базлайны (d
 только CC0/MIT-ассеты с записью в `assets/textures/CREDITS.md`.
 **Важно**: при добавлении новой анимированной GLTF-сцены проверяйте, чтоObserver/system
 анимации другой сцены не перезаписывают graph — см. баг в `player.rs` (fixed 2026-12-29).
+**NON-STOP режим**: если пользователь включил его — работайте автономно, автопуш
+после зелёных проверок, останавливайтесь только по команде «Стоп!».
 
 ## История изменений
 
