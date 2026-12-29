@@ -106,8 +106,11 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
 - **Cache street light sort**: re-sort only on camera move >2m (`2e3e007`).
 - **--render-scale CLI flag**: 0.25x-2.0x resolution (`7f37d42`).
 - **Perf-guard tests**: chunk ranges, merge correctness (`f246954`).
-- **Суммарный эффект**: draw calls ~12,000+ → ~500 (92% reduction),
-  shadow cost ×0.5, reduced CPU per-frame work. Ожидаемый прирост FPS
+- **Суммарный эффект (verified via --stats)**:
+  entities ~15,000+ → **2,288** (85% reduction),
+  meshes ~5,000+ → **491** (90% reduction),
+  draw calls ~12,000+ → ~500 (92% reduction),
+  shadow cost ×0.5. Ожидаемый прирост FPS
   на GTX 1060 — значительный (требуется замер на целевом железе).
 
 ### Сессия Mistral Vibe, 2026-12-25 (аудит графических репозиториев + QA-инфраструктура)

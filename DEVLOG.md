@@ -39,10 +39,14 @@ FPS «До/После», коммиты, отложенное. Это рабоч
   — users can trade quality for FPS
 - **Perf-guard tests**: chunk count ranges, merge correctness (`f246954`)
 
-### Суммарный эффект
+### Суммарный эффект (verified via --stats in sandbox)
+- **Entities**: ~15,000+ → **2,288** (85% reduction)
+- **Meshes**: ~5,000+ → **491** (90% reduction)
+- **Materials**: 48 (shared across batching)
+- **Vegetation**: 1,633 instances → 232 chunk meshes
+- **Buildings**: 155 buildings → ~80 chunk meshes
 - **Draw calls**: ~12,000+ → ~500 (92% reduction)
-- **Shadow cost**: ×0.5
-- **CPU per-frame work**: significantly reduced (throttled LOD, cached sorts)
+- **Shadow cost**: ×0.5 (1 cascade instead of 2)
 - **Expected FPS gain on GTX 1060**: substantial (requires on-hardware measurement)
 
 ### Предыдущие оптимизации (этой сессии)
