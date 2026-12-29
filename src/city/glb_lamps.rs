@@ -10,13 +10,15 @@
 //! - city_street_lamp: центральная площадь, деловой центр
 //! - park_lantern: набережная у Усадьбы Мэра, парки
 //!
+//! Каждый GLB фонарь имеет дочерний PointLight с LampLight component —
+//! он автоматически интегрируется в существующий StreetLightConfig budget
+//! (update_street_light_budget) и day/night логику (update_environment).
 //! Процедурные фонари (add_lamp в props.rs) остаются в остальных зонах.
-//! PointLight budget (StreetLightConfig) и day/night логика не затрагиваются —
-//! GLB фонари пока только визуал (emissive/light будет добавлен позже).
 
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
 
+use crate::city::props::LampLight;
 use crate::config::SetupSet;
 use crate::island::{CITY_SCALE, CITY_X, CITY_Z};
 
@@ -24,6 +26,10 @@ use crate::island::{CITY_SCALE, CITY_X, CITY_Z};
 const CITY_LAMP_SCALE: f32 = 0.6;
 /// Масштаб park_lantern: исходник ~25.66м → ~4м в игре.
 const PARK_LANTERN_SCALE: f32 = 0.15;
+
+/// Высота PointLight над землёй для каждого типа фонаря (в мировых метрах).
+const CITY_LAMP_LIGHT_HEIGHT: f32 = 5.0;
+const PARK_LANTERN_LIGHT_HEIGHT: f32 = 3.5;
 
 /// Позиции GLB фонарей в плановых координатах (центральная площадь).
 /// Площадь: план (0, -100) → мир (190, 12).
@@ -92,6 +98,67 @@ fn plan_to_world(plan_x: f32, plan_z: f32) -> Vec3 {
     )
 }
 
+/// Параметры для спавна GLB фонаря.
+struct GlbLampParams {
+    scene: Handle<bevy::world_serialization::WorldAsset>,
+    name: String,
+    pos: Vec3,
+    yaw: f32,
+    scale: f32,
+    light_height: f32,
+    light_color: Color,
+    light_intensity: f32,
+}
+
+/// Спавнит GLB фонарь с дочерним PointLight (интегрирован в light budget).
+fn spawn_glb_lamp(commands: &mut Commands, params: GlbLampParams) -> Entity {
+    let GlbLampParams {
+        scene,
+        name,
+        pos,
+        yaw,
+        scale,
+        light_height,
+        light_color,
+        light_intensity,
+    } = params;
+
+    let root = commands
+        .spawn((
+            Name::new(name.clone()),
+            GlbLamp,
+            WorldAssetRoot(scene),
+            Transform {
+                translation: pos,
+                rotation: Quat::from_rotation_y(yaw),
+                scale: Vec3::splat(scale),
+            },
+        ))
+        .id();
+
+    // Дочерний PointLight на высоте лампы.
+    // LampLight component makes it participate in StreetLightConfig budget
+    // and day/night intensity control (update_environment).
+    commands.spawn((
+        Name::new(format!("{}_Light", name)),
+        PointLight {
+            color: light_color,
+            intensity: light_intensity,
+            range: 15.0,
+            radius: 0.2,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_translation(Vec3::new(pos.x, light_height, pos.z)),
+        LampLight {
+            base_intensity: light_intensity,
+        },
+        Visibility::Hidden, // начально скрыт (день); update_environment включит ночью
+    ));
+
+    root
+}
+
 fn spawn_glb_lamps_when_ready(
     mut commands: Commands,
     assets: Res<GlbLampAssets>,
@@ -122,6 +189,10 @@ fn spawn_glb_lamps_when_ready(
 
     let mut rng = SimpleRng(46); // fixed seed
 
+    // Тёплый свет для городского фонаря, холодный для паркового.
+    let city_light_color = Color::srgb(1.0, 0.85, 0.6);
+    let park_light_color = Color::srgb(0.9, 0.85, 0.7);
+
     // --- Центральная площадь: city_street_lamp ---
     let plaza_center = plan_to_world(PLAZA_PLAN_CENTER.0, PLAZA_PLAN_CENTER.1);
     for i in 0..4 {
@@ -129,16 +200,19 @@ fn spawn_glb_lamps_when_ready(
         let offset = Vec3::new(angle.cos() * 12.0, 0.0, angle.sin() * 12.0);
         let pos = plaza_center + offset;
 
-        commands.spawn((
-            Name::new(format!("GlbCityLamp_{}", i)),
-            GlbLamp,
-            WorldAssetRoot(city_scene.clone()),
-            Transform {
-                translation: pos,
-                rotation: Quat::from_rotation_y(rng.range(0.0, std::f32::consts::TAU)),
-                scale: Vec3::splat(CITY_LAMP_SCALE),
+        spawn_glb_lamp(
+            &mut commands,
+            GlbLampParams {
+                scene: city_scene.clone(),
+                name: format!("GlbCityLamp_{}", i),
+                pos,
+                yaw: rng.range(0.0, std::f32::consts::TAU),
+                scale: CITY_LAMP_SCALE,
+                light_height: CITY_LAMP_LIGHT_HEIGHT,
+                light_color: city_light_color,
+                light_intensity: 80.0,
             },
-        ));
+        );
     }
 
     // --- Набережная у пруда: park_lantern ---
@@ -148,20 +222,23 @@ fn spawn_glb_lamps_when_ready(
         let offset = Vec3::new(angle.cos() * 8.0, 0.0, angle.sin() * 8.0);
         let pos = pond_center + offset;
 
-        commands.spawn((
-            Name::new(format!("GlbParkLantern_{}", i)),
-            GlbLamp,
-            WorldAssetRoot(park_scene.clone()),
-            Transform {
-                translation: pos,
-                rotation: Quat::from_rotation_y(rng.range(0.0, std::f32::consts::TAU)),
-                scale: Vec3::splat(PARK_LANTERN_SCALE),
+        spawn_glb_lamp(
+            &mut commands,
+            GlbLampParams {
+                scene: park_scene.clone(),
+                name: format!("GlbParkLantern_{}", i),
+                pos,
+                yaw: rng.range(0.0, std::f32::consts::TAU),
+                scale: PARK_LANTERN_SCALE,
+                light_height: PARK_LANTERN_LIGHT_HEIGHT,
+                light_color: park_light_color,
+                light_intensity: 60.0,
             },
-        ));
+        );
     }
 
     commands.insert_resource(GlbLampsSpawned);
-    info!("glb_lamps: spawned 4 city lamps + 4 park lanterns");
+    info!("glb_lamps: spawned 4 city lamps + 4 park lanterns (with PointLight)");
 }
 
 #[cfg(test)]
