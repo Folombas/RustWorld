@@ -50,6 +50,8 @@ fn models_and_shaders_exist() {
         "models/rat.glb",
         "models/dog.glb",
         "models/cat.glb",
+        "models/lamps/city_street_lamp.glb",
+        "models/lamps/park_lantern.glb",
         "models/cars/classic.glb",
         "models/cars/modern.glb",
         "models/cars/wedge.glb",
@@ -70,6 +72,8 @@ fn glb_models_have_valid_magic() {
         "models/rat.glb",
         "models/dog.glb",
         "models/cat.glb",
+        "models/lamps/city_street_lamp.glb",
+        "models/lamps/park_lantern.glb",
     ] {
         let path = require_file(rel);
         let bytes = std::fs::read(&path).expect("read failed");

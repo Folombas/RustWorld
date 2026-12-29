@@ -1,6 +1,7 @@
 //! City content: materials, the generated plan, buildings, props and greenery.
 
 pub mod building;
+pub mod glb_lamps;
 pub mod materials;
 pub mod mesh_builder;
 pub mod props;
@@ -16,20 +17,21 @@ pub struct CityPlugin;
 
 impl Plugin for CityPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            Startup,
-            materials::setup_materials.in_set(SetupSet::Materials),
-        )
-        .add_systems(Startup, build_plan.in_set(SetupSet::Plan))
-        .add_systems(
-            Startup,
-            building::spawn_buildings.in_set(SetupSet::Buildings),
-        )
-        .add_systems(Startup, props::spawn_props.in_set(SetupSet::Props))
-        .add_systems(
-            Startup,
-            vegetation::spawn_vegetation.in_set(SetupSet::Vegetation),
-        );
+        app.add_plugins(glb_lamps::GlbLampsPlugin)
+            .add_systems(
+                Startup,
+                materials::setup_materials.in_set(SetupSet::Materials),
+            )
+            .add_systems(Startup, build_plan.in_set(SetupSet::Plan))
+            .add_systems(
+                Startup,
+                building::spawn_buildings.in_set(SetupSet::Buildings),
+            )
+            .add_systems(Startup, props::spawn_props.in_set(SetupSet::Props))
+            .add_systems(
+                Startup,
+                vegetation::spawn_vegetation.in_set(SetupSet::Vegetation),
+            );
     }
 }
 
