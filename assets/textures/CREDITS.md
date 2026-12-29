@@ -35,6 +35,15 @@
 лицензия **CC0 1.0** (public domain). Модель: `low-poly-soldier.glb`.
 Анимации взяты из открытой коллекции [Mesh2Motion](https://mesh2motion.org/) (CC0).
 
+## Голуби
+
+`models/pigeon.glb` — статичная модель голубя (~14.5K вершин, без скина/анимаций).
+Источник: [mint.gg](https://mint.gg/free-3d-models/download/city-pigeon.glb), лицензия **CC0 1.0**.
+Оригинальный файл был сгенерирован `pygltflib` и не совместим с Bevy 0.20.1 glTF parser
+(меш загружается с 0 вершинами). Пересохранён через **Blender 4.0.2**
+(Khronos glTF Blender I/O v4.0.44) для корректной загрузки.
+Поведение (idle/walk/fly) реализовано через трансформы, не через анимации скелета.
+
 ## Жители
 
 Модели собраны скриптом `tools/blender/people_generate.py` в расширении Blender
