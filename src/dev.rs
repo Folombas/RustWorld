@@ -53,6 +53,8 @@ pub struct DevOptions {
     pub stats: bool,
     /// `--no-shadows`: disable sun shadow maps for maximum FPS.
     pub no_shadows: bool,
+    /// `--low-quality`: preset combining reduced render scale + no shadows.
+    pub low_quality: bool,
 }
 
 impl DevOptions {
@@ -147,6 +149,13 @@ pub fn parse_args_from(args: &[String]) -> ParseOutcome {
             "--bench" => o.bench = true,
             "--stats" => o.stats = true,
             "--no-shadows" => o.no_shadows = true,
+            "--low-quality" => {
+                o.low_quality = true;
+                o.no_shadows = true;
+                if o.render_scale.is_none() {
+                    o.render_scale = Some(0.5);
+                }
+            }
             "--hide-hud" => o.hide_hud = true,
             "--auto-orbit" => o.auto_orbit = true,
             "--menu" => {
@@ -162,6 +171,7 @@ pub fn parse_args_from(args: &[String]) -> ParseOutcome {
                      --render-scale <0.25..2.0> (internal resolution scale for FPS/quality tradeoff)\n\
                      --stats (print entity/mesh/material counts on exit)\n\
                      --no-shadows (disable sun shadow maps for maximum FPS)\n\
+                     --low-quality (preset: --no-shadows + --render-scale 0.5)\n\
                      (--screenshot is deprecated: see README.md, section 'Скриншоты')"
                         .to_string(),
                 );
@@ -363,5 +373,19 @@ mod tests {
             panic!("expected Run");
         };
         assert!(o.no_shadows, "--no-shadows must set the flag");
+    }
+
+    #[test]
+    fn low_quality_preset_applies() {
+        let ParseOutcome::Run(o) = parse_args_from(&args(&["--low-quality"])) else {
+            panic!("expected Run");
+        };
+        assert!(o.low_quality, "--low-quality must set the flag");
+        assert!(o.no_shadows, "--low-quality must imply --no-shadows");
+        assert_eq!(
+            o.render_scale,
+            Some(0.5),
+            "--low-quality must imply render-scale 0.5"
+        );
     }
 }
