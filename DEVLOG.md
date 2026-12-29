@@ -40,6 +40,10 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 - **Smoke update**: 30 Hz → 15 Hz (`ea1890d`) — 50% mesh rebuild reduction
 - **Terrain textures**: albedo 2048→1024, normal/arm 1024→512 (`22126d9`)
   — significant VRAM savings on GTX 1060 6GB
+- **Texture preprocessing**: JPG → raw bytes with mip chain (`f4f9ac4`)
+  — terrain textures: 1200ms → 28ms (97% reduction),
+  vegetation textures: 709ms → 573ms (19% reduction)
+  — startup time reduced from ~2s to ~0.6s
 - **CLI флаги для FPS/quality tradeoff**:
   `--render-scale` (`7f37d42`), `--stats` (`10a1907`),
   `--no-shadows` (`9ddb4b6`), `--low-quality` (`f94d048`),
