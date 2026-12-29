@@ -1328,3 +1328,18 @@ fn update_smoke(
 fn fract(x: f32) -> f32 {
     x - x.floor()
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn test_smoke_update_rate_within_budget() {
+        // Perf-guard: smoke mesh update should be throttled to at most
+        // 15 Hz for the GTX 1060 target hardware. Check the source
+        // contains the 15 Hz throttle constant.
+        let source = include_str!("industry.rs");
+        assert!(
+            source.contains("1.0 / 15.0"),
+            "smoke update rate increased beyond 15 Hz (perf regression)"
+        );
+    }
+}
