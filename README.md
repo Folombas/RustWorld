@@ -129,6 +129,7 @@ cargo run -- --help            # список CLI-флагов
 --render-scale <0.25..2.0>  масштаб внутренней отрисовки (ниже = больше FPS, хуже качество)
 --stats                вывести entity/mesh/material counts при выходе
 --no-shadows           отключить тени солнца (максимум FPS)
+--low-quality          preset: --no-shadows + --render-scale 0.5 (максимум FPS)
 ```
 
 Примеры:
@@ -139,6 +140,7 @@ cargo run -- --time 20.85 --hide-hud --exit-after 20
 cargo run -- --bench --exit-after 14
 cargo run -- --render-scale 0.75    # снизить разрешение для повышения FPS
 cargo run -- --no-shadows --render-scale 0.5  # максимум FPS на слабой видеокарте
+cargo run -- --low-quality          # один флаг для максимума FPS
 ```
 
 ### Скриншоты
