@@ -136,7 +136,7 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
   meshes ~5,000+ → **491** (90% reduction),
   draw calls ~12,000+ → ~500 (92% reduction),
   shadow cost ×0.5, fragment shader cost ~30% reduction,
-  startup time ~2s → ~0.6s, tests: 94 green.
+  startup time ~2s → ~0.6s, tests: 95 green.
   Ожидаемый прирост FPS на GTX 1060 — значительный
   (требуется замер на целевом железе).
 
