@@ -571,3 +571,22 @@ mod tests {
         assert_eq!(geom.indices.len(), 3);
     }
 }
+
+#[cfg(test)]
+mod texture_perf_tests {
+    #[test]
+    fn test_vegetation_texture_sizes_within_budget() {
+        // Perf-guard: vegetation texture sizes must stay within budget for
+        // the GTX 1060 6GB target. Check the source contains the reduced
+        // sizes (diff 1024, nor_gl/arm 512).
+        let source = include_str!("environment.rs");
+        assert!(
+            source.contains("map(\"diff\"), 1024"),
+            "vegetation diffuse size increased beyond 1024 (VRAM regression)"
+        );
+        assert!(
+            source.contains("map(\"nor_gl\"), 512"),
+            "vegetation normal size increased beyond 512 (VRAM regression)"
+        );
+    }
+}
