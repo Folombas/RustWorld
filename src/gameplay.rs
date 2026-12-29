@@ -74,42 +74,12 @@ impl Plugin for GameplayPlugin {
     }
 }
 
-/// Демо: спавним интерактивные скамейки в ключевых зонах.
-/// (Процедурные скамейки в merged mesh остаются как декорации.)
-fn setup_demo_interactables(mut commands: Commands) {
-    use crate::island::{CITY_SCALE, CITY_X, CITY_Z};
-
-    fn plan_to_world(px: f32, pz: f32) -> Vec3 {
-        Vec3::new(CITY_X + CITY_SCALE * px, 0.0, CITY_Z + CITY_SCALE * pz)
-    }
-
-    // Central plaza benches (plan coords around (0, -100)).
-    let plaza = plan_to_world(0.0, -100.0);
-    for i in 0..2 {
-        let angle = i as f32 * std::f32::consts::PI;
-        let pos = plaza + Vec3::new(angle.cos() * 6.0, 0.0, angle.sin() * 6.0);
-        commands.spawn((
-            Name::new(format!("DemoBench_Plaza_{}", i)),
-            Interactable::new(2.0, "Press E"),
-            Transform::from_translation(pos),
-            // Визуал: простая коробка как заглушка скамейки.
-            // (Настоящие скамейки — в merged mesh, это демо-маркеры.)
-        ));
-    }
-
-    // Waterfront benches near the pond (plan coords around (-33, -189.5)).
-    let pond = plan_to_world(-33.0, -189.5);
-    for i in 0..2 {
-        let angle = i as f32 * std::f32::consts::PI + 0.5;
-        let pos = pond + Vec3::new(angle.cos() * 5.0, 0.0, angle.sin() * 5.0);
-        commands.spawn((
-            Name::new(format!("DemoBench_Pond_{}", i)),
-            Interactable::new(2.0, "Press E"),
-            Transform::from_translation(pos),
-        ));
-    }
-
-    info!("gameplay: spawned 4 demo interactable benches");
+/// Демо интерактивных объектов.
+/// GLB фонари (src/city/glb_lamps.rs) уже имеют Interactable компонент.
+/// Здесь можно добавлять дополнительные интерактивные объекты в будущем
+/// (двери, NPC-маркеры, предметы и т.д.).
+fn setup_demo_interactables(_commands: Commands) {
+    info!("gameplay: interactive objects registered (GLB lamps via GlbLampsPlugin)");
 }
 
 /// Throttle: обновляем цель не каждый кадр, а раз в N секунд.
