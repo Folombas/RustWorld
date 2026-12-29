@@ -42,6 +42,23 @@ FPS «До/После», коммиты, отложенное. Это рабоч
 - **Решение**: throttle emissive updates to 10 Hz; sun/moon/lamp position updates remain at full rate
 - **Result**: reduced material uploads by ~6x at 60 FPS
 
+### Wildlife: animation setup systems stop after initial setup ✅ (`7832314`)
+- **Проблема**: `setup_*_animations` systems for dogs, cats, ducks, rats ran every frame,
+  iterating over all animals and descendants to find AnimationPlayer entities
+- **Решение**: each animal type has `*_AnimationsSetup` resource marker; systems only run
+  until marker inserted, then Bevy skips them entirely
+- **Result**: eliminated per-frame descendant iteration after initial setup
+
+### Vegetation: spawn system stops after initial spawn ✅ (`2037671`)
+- **Проблема**: `spawn_vegetation` ran every frame in Update with early-out on spawned flag
+- **Решение**: run condition based on `VegetationSpawned` marker resource
+- **Result**: Bevy skips the system entirely after first successful spawn
+
+### Lighting: skip daytime lamp hiding loop after first frame ✅ (`3691e2c`)
+- **Проблема**: `update_street_light_budget` daytime branch iterated over all lamp lights every frame
+- **Решение**: `daytime_hidden` flag skips the loop entirely after the first daytime frame
+- **Result**: eliminated per-frame iteration over ~253 lamp lights during daytime
+
 ---
 
 ## 2026-12-29 — Сессия Mistral Vibe: Draw call batching + CPU/GPU оптимизации (NON-STOP)

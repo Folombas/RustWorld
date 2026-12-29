@@ -100,6 +100,50 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
 
 ## Отчёты сессий
 
+### Сессия Mistral Vibe, 2026-12-29 (Correction + Additional Optimizations, NON-STOP)
+
+- **FIX: degenerate water throttle loop** (`822c015`): throttle water mesh update
+  был снижен через множество коммитов до 0.000000000001 Hz (один обновление
+  каждые ~3170 лет), делая воду статичной. Reverted to sane 15 Hz (1.0/15.0).
+  Урок: не входить в деградирующие циклы оптимизации; проверять, что каждое
+  изменение имеет смысл.
+- **Smoke mesh: pre-allocated, in-place vertex updates** (`3e97fe2`): `update_smoke`
+  rebuild entire mesh from scratch every 15 Hz using `MeshBuilder`, allocating
+  new vertex/index buffers and replacing mesh asset. Now pre-allocate mesh at
+  startup with fixed buffers for all 120 puffs (4 chimneys × 30 puffs), update
+  vertices in-place via `mesh.attribute_mut()`. Zero per-update allocations.
+- **GLB lamps: shared glow sphere mesh** (`2ce5225`): each of 8 GLB lamps created
+  its own `Sphere` mesh asset. Now create sphere mesh once, reuse handle for
+  all lamps. Mesh asset count 8 → 1.
+- **Water mesh: precomputed surface heights** (`9b8b79e`): `write_surface` called
+  surface closure 5× per vertex (~330k calls per update at 15 Hz). Now precompute
+  all surface heights once into `Local<Vec<f32>>` scratch buffer. Closure calls
+  330k → 66k per update.
+- **Player: cached AnimationPlayer entity** (`d0812d1`): `player_animation`
+  iterated all descendants every frame to find AnimationPlayer. Now cache entity
+  in `PlayerAnimPlayer` resource on first discovery. Eliminated per-frame
+  descendant iteration.
+- **Lighting: throttled emissive material updates to 10 Hz** (`d60aa03`):
+  `update_environment` updated all emissive materials (lamps, windows, neon,
+  fountains) every frame. Now throttle emissive updates to 10 Hz while
+  sun/moon/lamp position updates remain at full frame rate. Reduced material
+  uploads by ~6x at 60 FPS.
+- **Wildlife: animation setup systems stop after initial setup** (`7832314`):
+  `setup_*_animations` systems for dogs, cats, ducks, rats ran every frame,
+  iterating over all animals and descendants. Now each animal type has
+  `*_AnimationsSetup` resource marker; systems only run until marker inserted.
+- **Vegetation: spawn system stops after initial spawn** (`2037671`):
+  `spawn_vegetation` ran every frame with early-out on spawned flag. Now uses
+  run condition based on `VegetationSpawned` marker resource.
+- **Lighting: skip daytime lamp hiding loop after first frame** (`3691e2c`):
+  `update_street_light_budget` daytime branch iterated over all lamp lights
+  every frame. Now `daytime_hidden` flag skips the loop entirely after the
+  first daytime frame.
+- **Документация обновлена**: DEVLOG.md, AI_CONTEXT.md, PERFORMANCE_REPORT.md
+  (`825d5fe`, `b3cd04c`, `8f288bb`, `8c71966`).
+- **Статус**: 95 тестов зелёных (85 unit + 6 asset + 4 shader), все проверки
+  зелёные, рабочее дерево чистое, всё запушено в origin/main.
+
 ### Сессия Mistral Vibe, 2026-12-29 (Draw call batching + CPU/GPU оптимизации)
 
 - **Chunk-based batching для buildings** (`fc46f70`): здания группируются по
