@@ -39,7 +39,14 @@
 - **Terrain shader**: fbm octaves 3 → 2 (33% fragment cost reduction)
 - **Smoke update**: 30 Hz → 15 Hz (50% mesh rebuild reduction)
 
-### CPU optimization (2026-12-29):
+### Texture optimization (2026-12-29):
+- **Texture sizes**: terrain albedo 2048→1024, normal/arm 1024→512
+  (significant VRAM savings on GTX 1060 6GB)
+- **Texture preprocessing**: JPG → raw bytes with mip chain
+  — terrain textures: 1200ms → 28ms (97% reduction)
+  — vegetation textures: 709ms → 573ms (19% reduction)
+  — startup time: ~2s → ~0.6s
+  — Run `python3 scripts/preprocess_textures.py` to regenerate
 - **Animation LOD**: throttled to 2 Hz (was per-frame)
 - **Street light sort**: cached, re-sort only on camera move >2m
 - **HUD**: no per-frame string allocations
