@@ -49,7 +49,9 @@ fn value_noise(p: vec2<f32>) -> f32 {
 }
 
 fn fbm(p: vec2<f32>) -> f32 {
-    return value_noise(p) * 0.55 + value_noise(p * 2.13 + 17.0) * 0.3 + value_noise(p * 4.37 - 9.0) * 0.15;
+    // 2 octaves (was 3): reduces fragment cost by ~33% with minimal
+    // visual impact on the GTX 1060 target hardware.
+    return value_noise(p) * 0.65 + value_noise(p * 2.13 + 17.0) * 0.35;
 }
 
 fn unpack_normal(c: vec3<f32>) -> vec3<f32> {
