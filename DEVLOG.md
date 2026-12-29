@@ -35,9 +35,17 @@ FPS «До/После», коммиты, отложенное. Это рабоч
   — cuts per-frame iteration over 46 animals by ~30x
 - **Cache street light sort**: re-sort only when camera moves >2m (`2e3e007`)
   — eliminiates O(n log n) sort in most frames
-- **--render-scale CLI flag**: 0.25x-2.0x internal resolution (`7f37d42`)
-  — users can trade quality for FPS
-- **Perf-guard tests**: chunk count ranges, merge correctness (`f246954`)
+- **Water shader**: wave octaves 4 → 3 (`f6dafeb`) — 25% fragment cost reduction
+- **Terrain shader**: fbm octaves 3 → 2 (`5ad187e`) — 33% fragment cost reduction
+- **Smoke update**: 30 Hz → 15 Hz (`ea1890d`) — 50% mesh rebuild reduction
+- **Terrain textures**: albedo 2048→1024, normal/arm 1024→512 (`22126d9`)
+  — significant VRAM savings on GTX 1060 6GB
+- **CLI флаги для FPS/quality tradeoff**:
+  `--render-scale` (`7f37d42`), `--stats` (`10a1907`),
+  `--no-shadows` (`9ddb4b6`), `--low-quality` (`f94d048`),
+  `--no-animals` (`7d0bbe3`), `--no-cars` (`c1b91fe`)
+- **Perf-guard tests**: chunk ranges, merge correctness, shader octaves,
+  smoke update rate (`f246954`, `0b67fdd`, `0a11929`)
 
 ### Суммарный эффект (verified via --stats in sandbox)
 - **Entities**: ~15,000+ → **2,288** (85% reduction)
