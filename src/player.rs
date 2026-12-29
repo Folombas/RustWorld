@@ -125,25 +125,35 @@ fn setup_player_scene(
     _ready: On<WorldInstanceReady>,
     mut commands: Commands,
     animations: Res<PlayerAnimations>,
-    mut players: Query<(Entity, &mut AnimationPlayer)>,
+    player_q: Query<Entity, With<Player>>,
+    mut players: Query<(Entity, &mut AnimationPlayer), Without<Player>>,
+    children_q: Query<&Children>,
 ) {
     // AnimationPlayer добавляется Bevy к корню анимации внутри сцены.
-    // Ищем его среди всех entities (в игре только один игрок).
-    for (entity, mut player) in players.iter_mut() {
-        let mut transitions = AnimationTransitions::new();
-        transitions
-            .play(&mut player, animations.idle, Duration::ZERO)
-            .repeat();
+    // Ищем его только среди потомков сущности игрока (чтобы не трогать
+    // AnimationPlayer других анимированных сцен, например уток).
+    for player_entity in player_q.iter() {
+        for child in children_q.iter_descendants(player_entity) {
+            let Ok((entity, mut player)) = players.get_mut(child) else {
+                continue;
+            };
 
-        commands
-            .entity(entity)
-            .insert(AnimationGraphHandle(animations.graph_handle.clone()))
-            .insert(transitions);
+            let mut transitions = AnimationTransitions::new();
+            transitions
+                .play(&mut player, animations.idle, Duration::ZERO)
+                .repeat();
 
-        info!(
-            "player: animation graph attached to entity {:?}, playing idle",
-            entity
-        );
+            commands
+                .entity(entity)
+                .insert(AnimationGraphHandle(animations.graph_handle.clone()))
+                .insert(transitions);
+
+            info!(
+                "player: animation graph attached to entity {:?}, playing idle",
+                entity
+            );
+            break; // у игрока ровно один AnimationPlayer
+        }
     }
 }
 
