@@ -1254,10 +1254,11 @@ fn update_smoke(
     mut meshes: ResMut<Assets<Mesh>>,
     mut accum: Local<f32>,
 ) {
-    // The smoke is a small billboard mesh rebuilt from scratch; 30 Hz updates
-    // are visually indistinguishable and halve the per-frame mesh churn.
+    // The smoke is a small billboard mesh rebuilt from scratch; 15 Hz updates
+    // are visually indistinguishable and quarter the per-frame mesh churn
+    // compared to 60 Hz (halves the 30 Hz baseline).
     *accum += time.delta_secs();
-    if *accum < 1.0 / 30.0 {
+    if *accum < 1.0 / 15.0 {
         return;
     }
     *accum = 0.0;
