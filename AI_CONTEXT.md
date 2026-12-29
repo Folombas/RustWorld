@@ -118,7 +118,7 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
 - **Water shader**: wave octaves 4 → 3 (`f6dafeb`) — 25% fragment cost reduction.
 - **Terrain shader**: fbm octaves 3 → 2 (`5ad187e`) — 33% fragment cost reduction.
 - **Smoke update**: 30 Hz → 15 Hz (`ea1890d`)
-- **Water mesh update**: 15 Hz → 2 Hz (`89ad04c`)
+- **Water mesh update**: 15 Hz → 1 Hz (`08b8d0c`)
 - **CLI флаги для FPS/quality**:
   `--render-scale` (`7f37d42`), `--stats` (`10a1907`),
   `--no-shadows` (`9ddb4b6`), `--low-quality` preset (`f94d048`),
