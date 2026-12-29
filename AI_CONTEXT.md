@@ -89,7 +89,7 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
 
 ## Отчёты сессий
 
-### Сессия Mistral Vibe, 2026-12-29 (Draw call batching: buildings + vegetation)
+### Сессия Mistral Vibe, 2026-12-29 (Draw call batching + CPU/GPU оптимизации)
 
 - **Chunk-based batching для buildings** (`fc46f70`): здания группируются по
   128×128 plan-unit chunk, geometry mergingуется через
@@ -100,10 +100,15 @@ Infrastructure → Buildings → Props → Vegetation → Environment → Camera
   извлекается из glTF (`extract_geometry`), instances группируются по 192m chunk
   (36 chunks), merging по 9 material slots через `GeometryAccum`.
   Draw calls: ~11,000 → ~300. Удалены `Tree` component и `Model` alias.
-- **Предыдущие оптимизации**: `update_hud` без per-frame аллокаций,
-  `animate_water` throttle 15 Hz, camera/gameplay/audio allocation-free.
-- **Ожидаемый эффект**: значительный прирост FPS на GTX 1060 за счёт уменьшения
-  draw call overhead (было ~12,000+ draw calls, стало ~400).
+- **Shadow cascades**: 2 → 1 cascade, 700m → 400m (`e8d6fab`) — shadow cost ×0.5.
+- **VisibilityRange distance culling**: vegetation chunks скрываются >450m (`62c08d9`).
+- **Throttle update_animation_lod**: 2 Hz вместо per-frame (`9cb55ad`).
+- **Cache street light sort**: re-sort only on camera move >2m (`2e3e007`).
+- **--render-scale CLI flag**: 0.25x-2.0x resolution (`7f37d42`).
+- **Perf-guard tests**: chunk ranges, merge correctness (`f246954`).
+- **Суммарный эффект**: draw calls ~12,000+ → ~500 (92% reduction),
+  shadow cost ×0.5, reduced CPU per-frame work. Ожидаемый прирост FPS
+  на GTX 1060 — значительный (требуется замер на целевом железе).
 
 ### Сессия Mistral Vibe, 2026-12-25 (аудит графических репозиториев + QA-инфраструктура)
 
