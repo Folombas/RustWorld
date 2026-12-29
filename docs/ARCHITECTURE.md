@@ -31,17 +31,21 @@ src/
 │   ├── materials.rs     CityMaterials: matte, grass, water, окна, фонари, неон
 │   ├── building.rs      8 стилей: Manor, CivicHall, CivicTheater, Historic,
 │   │                    Tower, Cottage, PanelBlock, Mall
+│   │                    **Chunk-based batching**: 128×128 plan-unit chunks,
+│   │                    one merged mesh per material per chunk (~80 draw calls)
 │   ├── props.rs         фонари (+PointLight), скамейки, фонтаны, заборы, изгороди,
-│   │                    ротонда, клумбы, статуи, мусор
+│   │                    ротонда, клумбы, статуи, мусор (shared MeshBuilder batching)
 │   └── vegetation.rs    прототипы деревьев/кустов, слияние в чанки 64 м
 ├── island/            остров и промзона (ассеты донора SlavaDobro/Game)
 │   ├── mod.rs         CityRoot, placement города и промзоны, plateau_mask, is_built_up
 │   ├── terrain.rs     height.bin, чанки 8×8, плато, канал реки, spillway
 │   ├── terrain_material.rs  массивы фототекстур + TerrainMaterial (ExtendedMaterial)
 │   ├── water.rs       симуляция мелководья (virtual pipes) + WaterMaterial
-│   ├── environment.rs trees.glb, кусты и камни по острову (1 633 инстанса)
+│   ├── environment.rs trees.glb, кусты и камни по острову
+│   │                 **Chunk-based batching**: 192m chunks, raw geometry extracted
+│   │                 from glTF, merged per 9 material slots (~300 draw calls)
 │   ├── vehicles.rs    припаркованные машины из cars/*.glb (45 штук)
-│   └── industry.rs    промзона: склады, завод, ТЭЦ, гаражи, фуры, дым
+│   └── industry.rs    промзона: склады, завод, ТЭЦ, гаражи, фуры, дым (merged meshes)
 ├── env/
 │   ├── mod.rs         EnvPlugin
 │   ├── lighting.rs    DayCycle, Atmosphere, солнце/луна в люксах, emissive, лампы
