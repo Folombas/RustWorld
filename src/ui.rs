@@ -269,6 +269,7 @@ struct HudLast {
     paused: bool,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn update_hud(
     time: Res<Time>,
     cycle: Res<DayCycle>,
